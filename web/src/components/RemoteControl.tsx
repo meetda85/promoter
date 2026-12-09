@@ -7,6 +7,7 @@ import { ScriptEditor } from './ScriptEditor'
 import { QrCode } from './QrCode'
 import { QrScanner } from './QrScanner'
 import { Sheet } from './ui'
+import { useBack } from '../state/useBack'
 import { formatTime } from '../lib/text'
 import type { ActionId } from '../lib/types'
 import type { RemoteMessage, RemoteScriptDoc, RemoteState } from '../lib/remote/protocol'
@@ -59,10 +60,8 @@ function setRemoteHash(room: string | null, server = '') {
   if (room) params.set('room', room)
   if (room && server) params.set('server', server)
   const hash = room ? `#/remote?${params.toString()}` : '#/remote'
-  currentHash = hash
   if (location.hash !== hash) history.replaceState(history.state, '', hash)
 }
-let currentHash = '#/remote'
 
 export function RemoteControl() {
   const setView = useStore((s) => s.setView)
@@ -130,38 +129,25 @@ export function RemoteControl() {
   }, [mode, room, server])
 
   /*
-   * El botón «atrás» del sistema (Android, gesto de iOS, ratón) también tiene que
-   * pasar por aquí: dejamos una entrada de historial de guardia y, al volver
-   * sobre ella, cerramos lo que esté abierto en vez de abandonar el mando.
+   * El botón «atrás» del sistema (Android, gesto de iOS, ratón) también pasa
+   * por aquí: cierra lo que haya abierto y, enlazado, pide confirmación en vez
+   * de abandonar el mando. Los paneles y el escáner se cierran solos.
    */
   const leavingRef = useRef(false)
-  const navRef = useRef({ editing: false, scanning: false, confirm: false, linked: false })
-  navRef.current = {
-    editing: !!editingId,
-    scanning,
-    confirm: confirmLeave,
-    linked: mode !== 'choose',
-  }
-  useEffect(() => {
-    history.pushState({ ludoGuard: true }, '', currentHash)
-    const onPop = () => {
-      if (leavingRef.current) return
-      const n = navRef.current
-      if (!n.linked && !n.editing && !n.scanning && !n.confirm) {
-        leavingRef.current = true
-        useDirectClient.getState().stop()
-        setView('library')
-        return
-      }
-      history.pushState({ ludoGuard: true }, '', currentHash)
-      if (n.scanning) setScanning(false)
-      else if (n.confirm) setConfirmLeave(false)
-      else if (n.editing) setEditingId(null)
-      else setConfirmLeave(true)
+  useBack(true, () => {
+    if (leavingRef.current) return
+    if (editingId) {
+      setEditingId(null)
+      return true
     }
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [setView])
+    if (mode !== 'choose') {
+      setConfirmLeave(true)
+      return true
+    }
+    leavingRef.current = true
+    useDirectClient.getState().stop()
+    setView('library')
+  })
 
   // Avisar antes de cerrar la pestaña o recargar estando enlazado.
   useEffect(() => {
@@ -192,6 +178,8 @@ export function RemoteControl() {
           clearScript: direct.clearScript,
           hostOnline: direct.status === 'open',
           send: direct.send,
+          // Si el rescate automático no pudo, volver a escanear desde cero.
+          retry: direct.status === 'error' ? () => useDirectClient.getState().stop() : undefined,
         }
       : {
           status: relay.status,
@@ -236,6 +224,12 @@ export function RemoteControl() {
       live.send({ t: 'newScript' })
     },
     onDelete: (id) => live.send({ t: 'deleteScript', id }),
+    queue: state.queue,
+    setQueue: (ids) => live.send({ t: 'setQueue', ids }),
+    setRecorded: (id, value) => {
+      tap()
+      live.send({ t: 'setRecorded', id, value })
+    },
   }
 
   /** Salir de verdad: corta el enlace y vuelve a la biblioteca. */
@@ -243,7 +237,7 @@ export function RemoteControl() {
     useDirectClient.getState().stop()
     setConfirmLeave(false)
     leavingRef.current = true
-    history.replaceState(null, '', location.pathname + location.search)
+    history.replaceState(history.state, '', location.pathname + location.search)
     setView('library')
   }
 
@@ -404,7 +398,7 @@ export function RemoteControl() {
 
   /* ------------------------------------------- enlace directo a medias */
 
-  if (mode === 'direct' && direct.status !== 'open') {
+  if (mode === 'direct' && direct.status !== 'open' && !direct.everOpen) {
     return (
       <div className="app">
         <div className="topbar">
@@ -600,7 +594,7 @@ export function RemoteControl() {
             <span className="muted">{statusLabel}</span>
             {live.status !== 'open' && live.retry && (
               <button className="btn" onClick={() => live.retry?.()}>
-                Reintentar
+                {mode === 'direct' ? 'Volver a escanear' : 'Reintentar'}
               </button>
             )}
           </div>

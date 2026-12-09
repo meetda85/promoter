@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { DirectLink } from '../lib/remote/direct'
 import type { LinkStatus } from '../lib/remote/link'
+import { useStore } from './useStore'
 import type { RemoteMessage, RemoteScriptDoc, RemoteState } from '../lib/remote/protocol'
 
 interface DirectClientState {
@@ -14,6 +15,8 @@ interface DirectClientState {
   clearScript: () => void
   busy: boolean
   error: string | null
+  /** Ya estuvo enlazado alguna vez: un corte no debe sacar al mando de su pantalla. */
+  everOpen: boolean
   accept: (offerCode: string) => Promise<void>
   send: (msg: RemoteMessage) => void
   stop: () => void
@@ -29,15 +32,20 @@ export const useDirectClient = create<DirectClientState>((set, get) => ({
   script: null,
   busy: false,
   error: null,
+  everOpen: false,
 
   async accept(offerCode) {
-    set({ busy: true, error: null, answerCode: null })
+    set({ busy: true, error: null, answerCode: null, everOpen: false })
     try {
       link?.close()
       link = new DirectLink({
+        rescueServer: () => useStore.getState().settings.remote.serverUrl,
         onStatus: (status, detail) => {
           set({ status, detail })
-          if (status === 'open') get().send({ t: 'hello' })
+          if (status === 'open') {
+            set({ everOpen: true, answerCode: null })
+            get().send({ t: 'hello' })
+          }
         },
         onMessage: (msg) => {
           if (msg.t === 'state') set({ state: (msg as { state: RemoteState }).state })
@@ -63,6 +71,14 @@ export const useDirectClient = create<DirectClientState>((set, get) => ({
   stop() {
     link?.close()
     link = null
-    set({ status: 'off', answerCode: null, state: null, script: null, error: null, busy: false })
+    set({
+      status: 'off',
+      answerCode: null,
+      state: null,
+      script: null,
+      error: null,
+      busy: false,
+      everOpen: false,
+    })
   },
 }))

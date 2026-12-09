@@ -35,9 +35,41 @@ Los guiones viven en `web/public/guiones/ludologos.json`, generado desde el arte
 node scripts/sync-ludologos.mjs ruta/a/guiones.json ruta/a/index.html
 ```
 
-Haz commit y despliega. En la app, **🎲 Ludólogos → Traer** añade los nuevos y actualiza los que
-cambiaron. Los que hayas editado en la app no se tocan salvo que lo pidas. Las notas de
-producción entran como «notas»: se ven en el editor y no salen en el teleprompter.
+Haz commit y push a la rama principal: **no hace falta redesplegar**. La app lee la lista
+directamente de GitHub (`raw.githubusercontent.com/meetda85/promoter/HEAD/…`) y usa la copia que
+lleva dentro sólo si no hay Internet.
+
+En la app, **🎲 Ludólogos → Traer** añade los nuevos y actualiza los que cambiaron. A partir de la
+primera vez, cada vez que se abre la app trae sola lo nuevo (se puede apagar en ese mismo panel).
+Los que hayas editado en la app no se tocan salvo que lo pidas. Las notas de producción entran como
+«notas»: se ven en el editor y no salen en el teleprompter. Los reels que ya salieron se marcan
+como «Salió».
+
+## Grabación del día
+
+- **✓ Grabado**: en cada guion de la biblioteca, en el panel de controles y en el mando. Filtros
+  «Por grabar», «Grabados» y «Ya salieron».
+- **📋 Lista del día**: escoge y ordena los guiones de la sesión. Al terminar uno, el
+  teleprompter ofrece «✓ Grabado y siguiente», «Repetir» o «Siguiente sin marcar»; lo mismo
+  desde el mando y con las acciones del mando Bluetooth (*Grabado y siguiente*, *Siguiente
+  guion*).
+
+## Navegación y pantallas
+
+- El botón o gesto **«atrás»** del teléfono cierra el panel abierto o vuelve a la biblioteca; ya
+  no saca de la app. En el mando pide confirmación antes de desconectar.
+- Los deslizadores sólo se arrastran con un gesto de lado: deslizar hacia arriba o abajo mueve
+  la página. Cada ajuste tiene además botones − y +.
+- Diseño adaptado a teléfonos estrechos (pantalla exterior de los plegables), a la pantalla
+  interior del Fold y a tabletas: biblioteca en cuadrícula, paneles centrados o laterales y el
+  mando en dos columnas (transporte fijo a la izquierda, ajustes a la derecha).
+
+## Enlace directo: reconexión
+
+Si la wifi parpadea, el enlace directo se recupera solo y el mando no sale de su pantalla. Si se
+corta del todo, los dos teléfonos se vuelven a encontrar automáticamente a través del servidor de
+enlace (una sala secreta acordada al emparejarse), sin volver a escanear. Sólo si no hay ningún
+servidor alcanzable pide escanear de nuevo.
 
 ---
 

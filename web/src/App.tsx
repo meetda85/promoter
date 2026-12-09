@@ -6,6 +6,8 @@ import { Library } from './components/Library'
 import { Editor } from './components/Editor'
 import { Prompter } from './components/Prompter'
 import { RemoteControl } from './components/RemoteControl'
+import { useBack } from './state/useBack'
+import { autoSyncLudo } from './lib/import/ludologos'
 
 export default function App() {
   const ready = useStore((s) => s.ready)
@@ -30,6 +32,39 @@ export default function App() {
   // En modo directo no se abre el relay: evita reintentos inútiles cuando la
   // app se sirve desde un alojamiento estático.
   const link = useRemoteHost(view !== 'remote' && linkMode === 'relay')
+  // Guiones de Ludólogos: al abrir y al volver a la app (si pasó un rato).
+  useEffect(() => {
+    if (!booted) return
+    let last = 0
+    const check = () => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine) return
+      if (Date.now() - last < 15 * 60 * 1000) return
+      last = Date.now()
+      const s = useStore.getState()
+      autoSyncLudo(s.scripts, s.upsertScripts)
+        .then((r) => {
+          if (!r || (!r.fresh && !r.changed)) return
+          const parts = [
+            r.fresh && `${r.fresh} nuevo${r.fresh > 1 ? 's' : ''}`,
+            r.changed && `${r.changed} actualizado${r.changed > 1 ? 's' : ''}`,
+          ].filter(Boolean)
+          useStore.getState().setToast(`Ludólogos: ${parts.join(' · ')}`)
+        })
+        .catch(() => undefined)
+    }
+    check()
+    document.addEventListener('visibilitychange', check)
+    return () => document.removeEventListener('visibilitychange', check)
+  }, [booted])
+
+  // «Atrás» en el editor o el prompter vuelve a la biblioteca, no fuera de la app.
+  // El mando lleva su propia lógica (pide confirmar antes de desconectar).
+  useBack(booted && (view === 'editor' || view === 'prompter'), () => {
+    const s = useStore.getState()
+    if (s.view === 'prompter') s.stop()
+    s.setView('library')
+  })
+
   useKeyRemote()
   useMediaKeyRemote(mediaKeys)
 

@@ -12,7 +12,7 @@ import { QrScanner } from './QrScanner'
  * códigos de sala que recordar.
  */
 export function DirectPairHost() {
-  const { status, offerCode, busy, error, start, finish, stop } = useDirectHost()
+  const { status, detail, offerCode, busy, error, start, finish, stop } = useDirectHost()
   const setToast = useStore((s) => s.setToast)
   const [scanning, setScanning] = useState(false)
   const [pasting, setPasting] = useState(false)
@@ -36,7 +36,20 @@ export function DirectPairHost() {
         </ol>
       </div>
 
-      {connected ? (
+      {status === 'retrying' ? (
+        <div className="card" style={{ textAlign: 'center' }}>
+          <div className="chip" data-tone="warn" style={{ marginBottom: 12 }}>
+            <span className="spinner" />
+            {detail || 'Reconectando con el mando…'}
+          </div>
+          <div className="muted" style={{ marginBottom: 12 }}>
+            No hace falta escanear nada: en cuanto los dos teléfonos se vuelvan a ver, sigue solo.
+          </div>
+          <button className="btn wide" onClick={() => stop()}>
+            Deshacer el enlace
+          </button>
+        </div>
+      ) : connected ? (
         <div className="card" style={{ textAlign: 'center' }}>
           <div className="chip" data-tone="ok" style={{ marginBottom: 12 }}>
             <span className="dot" />
