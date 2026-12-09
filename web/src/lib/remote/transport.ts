@@ -32,6 +32,9 @@ export class RemoteLink implements Link {
   private timer: ReturnType<typeof setTimeout> | null = null
   private heartbeat: ReturnType<typeof setInterval> | null = null
   private closedByUs = false
+  /** Última vez que llegó algo del servidor: un socket mudo es un socket muerto. */
+  private lastSeen = 0
+  private wakeBound = false
   /** Último estado enviado, para no repetir tráfico idéntico. */
   private lastPayload = ''
 
@@ -46,6 +49,7 @@ export class RemoteLink implements Link {
   connect(): void {
     this.closedByUs = false
     this.cleanupSocket()
+    this.bindWake()
 
     let url: string
     try {
@@ -69,11 +73,21 @@ export class RemoteLink implements Link {
     ws.onopen = () => {
       this.attempts = 0
       this.lastPayload = ''
+      this.lastSeen = Date.now()
       this.opts.onStatus('open')
-      this.heartbeat = setInterval(() => this.send({ t: 'ping', ts: Date.now() } as never), 25_000)
+      // Latido cada 15 s. Si en 40 s no ha llegado nada (ni la respuesta al
+      // latido), Android cortó la conexión sin avisar: se rehace.
+      this.heartbeat = setInterval(() => {
+        if (Date.now() - this.lastSeen > 40_000) {
+          this.reconnectNow()
+          return
+        }
+        this.send({ t: 'ping', ts: Date.now() } as never)
+      }, 15_000)
     }
 
     ws.onmessage = (ev) => {
+      this.lastSeen = Date.now()
       try {
         this.opts.onMessage(JSON.parse(String(ev.data)) as AnyMessage)
       } catch {
@@ -98,17 +112,55 @@ export class RemoteLink implements Link {
   private scheduleRetry(): void {
     this.attempts++
     const limit = this.opts.maxAttempts ?? Infinity
-    if (this.attempts > limit) {
+    // Pasado el límite no se rinde (el servidor gratuito tarda en despertar):
+    // sigue probando cada 15 s y al volver a la app.
+    const exhausted = this.attempts > limit
+    if (exhausted) {
       this.opts.onStatus(
         'error',
         'No hay servidor de enlace en esta dirección. Indica uno en «Servidor» o usa un alojamiento que lo incluya.',
       )
-      return
     }
-    const delay = Math.min(15_000, 700 * 2 ** Math.min(this.attempts, 5))
-    this.opts.onStatus('retrying', `Reintentando en ${Math.round(delay / 1000)} s`)
+    const delay = exhausted ? 15_000 : Math.min(15_000, 700 * 2 ** Math.min(this.attempts, 5))
     if (this.timer) clearTimeout(this.timer)
     this.timer = setTimeout(() => this.connect(), delay)
+    if (exhausted) return
+    this.opts.onStatus('retrying', `Reintentando en ${Math.round(delay / 1000)} s`)
+  }
+
+  /** Corta y vuelve a conectar ya, sin esperar al siguiente reintento. */
+  private reconnectNow(): void {
+    if (this.closedByUs) return
+    this.attempts = 0
+    if (this.timer) clearTimeout(this.timer)
+    this.connect()
+  }
+
+  /*
+   * Al volver a la app (pantalla encendida, cambio de app) o al recuperar la
+   * red, comprobar en el acto: el teléfono pudo haber matado la conexión
+   * mientras dormía y no avisar.
+   */
+  private onWake = () => {
+    if (this.closedByUs || document.visibilityState !== 'visible') return
+    if (!this.connected || Date.now() - this.lastSeen > 20_000) this.reconnectNow()
+    else this.send({ t: 'ping', ts: Date.now() } as never)
+  }
+
+  private bindWake(): void {
+    if (this.wakeBound) return
+    this.wakeBound = true
+    document.addEventListener('visibilitychange', this.onWake)
+    window.addEventListener('online', this.onWake)
+    window.addEventListener('pageshow', this.onWake)
+  }
+
+  private unbindWake(): void {
+    if (!this.wakeBound) return
+    this.wakeBound = false
+    document.removeEventListener('visibilitychange', this.onWake)
+    window.removeEventListener('online', this.onWake)
+    window.removeEventListener('pageshow', this.onWake)
   }
 
   private stopHeartbeat(): void {
@@ -153,6 +205,7 @@ export class RemoteLink implements Link {
 
   close(): void {
     this.closedByUs = true
+    this.unbindWake()
     if (this.timer) clearTimeout(this.timer)
     this.cleanupSocket()
     this.opts.onStatus('off')
