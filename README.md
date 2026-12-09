@@ -21,7 +21,10 @@ App de teleprompter **instalable** (PWA) que funciona igual en Android y en iPho
   texto, se crean guiones nuevos y se ponen en pantalla. Cómodo con una tableta de mando y el
   teléfono ya montado en el trípode.
 - **Guiones de Ludólogos integrados**: los guiones del Guionero se traen con un botón
-  (🎲 Ludólogos), con buscador, sin duplicar y sin pisar lo que se haya editado en la app.
+  (🎲 Ludólogos), desde el teleprompter o desde el mando: «lo nuevo y lo cambiado», «todos» o sólo
+  los que se marquen en la lista (con buscador y filtros Nuevos / Con cambios / Editados aquí).
+- **Seleccionar varios**: en la biblioteca y en el mando se marcan varios guiones para borrarlos,
+  marcarlos como grabados o mandarlos a la lista del día de una vez.
 
 ---
 

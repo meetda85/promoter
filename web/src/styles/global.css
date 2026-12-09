@@ -1456,3 +1456,154 @@ button {
 .sheet .cp-tabs {
   background: var(--bg-elev);
 }
+
+/* ------------------------------------------- escoger / seleccionar varios */
+
+.ludo-quick {
+  display: grid;
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .ludo-quick {
+    grid-template-columns: 1.4fr 1fr;
+  }
+}
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 10px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.pick-row[data-on] {
+  border-color: var(--accent);
+}
+
+.pick-box {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 2px solid var(--line);
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 13px;
+  color: #17130a;
+}
+
+[data-on] > .pick-box {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.pick-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.pick-row .badge {
+  flex: none;
+  margin-left: 0;
+}
+
+/* Barra pegada abajo del panel con la acción sobre lo marcado. */
+.pick-bar {
+  position: sticky;
+  bottom: -14px;
+  margin: 10px -14px 0;
+  padding: 10px 14px calc(10px + var(--safe-bottom));
+  background: var(--bg-elev);
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 4;
+}
+
+.pick-bar .muted {
+  margin-right: auto;
+}
+
+/* Selección de varios en la biblioteca. */
+.select-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px calc(var(--safe-right) + 14px) calc(10px + var(--safe-bottom))
+    calc(var(--safe-left) + 14px);
+  background: var(--bg-elev);
+  border-top: 1px solid var(--line);
+  z-index: 15;
+}
+
+.select-bar .count {
+  font-weight: 700;
+  margin-right: auto;
+}
+
+.script-item[data-picked] {
+  border-color: var(--accent);
+}
+
+.script-item .pick-box {
+  margin-right: 4px;
+}
+
+.cp-pick-bar {
+  bottom: 0;
+  margin: 10px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px;
+}
+
+.pick-box[data-on] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.select-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.select-bar .count {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13px;
+}
+
+.select-bar .btn,
+.cp-pick-bar .btn {
+  padding-left: 6px;
+  padding-right: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+@media (min-width: 640px) {
+  .select-bar {
+    grid-template-columns: auto repeat(4, max-content);
+    justify-content: end;
+  }
+  .select-bar .count {
+    grid-column: auto;
+    margin-right: auto;
+  }
+}

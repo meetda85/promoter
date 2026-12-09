@@ -5,8 +5,9 @@ import type { RemoteScriptSummary } from '../lib/remote/protocol'
 import { FONT_STACKS } from '../lib/defaults'
 import { THEMES } from '../lib/themes'
 import { formatTime } from '../lib/text'
-import { Range, Segmented, Slider, ToggleRow } from './ui'
+import { Range, Segmented, Sheet, Slider, ToggleRow } from './ui'
 import { QueueEditor } from './QueueEditor'
+import { LudoPanel, type LudoSource } from './LudoPanel'
 
 /**
  * Superficie de control única.
@@ -31,12 +32,14 @@ export interface Controller {
   onEdit?: (id: string) => void
   onNew?: () => void
   onDelete?: (id: string) => void
+  /** Borrar varios de una vez. */
+  onDeleteMany?: (ids: string[]) => void
   /** Lista de grabación del día. */
   queue?: string[]
   setQueue?: (ids: string[]) => void
   setRecorded?: (id: string, value: boolean) => void
-  /** Traer los guiones del Guionero Ludólogos al teleprompter. */
-  onLudoImport?: () => void
+  /** Escoger y traer guiones del Guionero Ludólogos al teleprompter. */
+  ludo?: LudoSource
 }
 
 type Tab = 'play' | 'text' | 'look' | 'read' | 'scripts'
@@ -63,6 +66,20 @@ export function ControlPanel({
 }) {
   const [tab, setTab] = useState<Tab>(initialTab)
   const [find, setFind] = useState('')
+  const [ludoOpen, setLudoOpen] = useState(false)
+  const [selecting, setSelecting] = useState(false)
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const toggleSel = (id: string) =>
+    setSel((p) => {
+      const n = new Set(p)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  const stopSelecting = () => {
+    setSelecting(false)
+    setSel(new Set())
+  }
   const [scriptsView, setScriptsView] = useState<'all' | 'pending' | 'queue'>(
     c.queue?.length ? 'queue' : 'all',
   )
@@ -565,7 +582,7 @@ export function ControlPanel({
                 />
               )}
 
-              {scriptsView !== 'queue' && c.onNew && (
+              {scriptsView !== 'queue' && c.onNew && !selecting && (
                 <button
                   className="btn wide"
                   style={{ marginBottom: 10 }}
@@ -575,13 +592,23 @@ export function ControlPanel({
                 </button>
               )}
 
-              {scriptsView !== 'queue' && c.onLudoImport && (
+              {scriptsView !== 'queue' && c.ludo && !selecting && (
                 <button
                   className="btn wide"
                   style={{ marginBottom: 10 }}
-                  onClick={() => c.onLudoImport?.()}
+                  onClick={() => setLudoOpen(true)}
                 >
                   🎲 Traer guiones de Ludólogos
+                </button>
+              )}
+
+              {scriptsView !== 'queue' && c.onDeleteMany && foundScripts.length > 0 && (
+                <button
+                  className="btn wide"
+                  style={{ marginBottom: 10 }}
+                  onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+                >
+                  {selecting ? 'Terminar selección' : '☑ Seleccionar varios'}
                 </button>
               )}
 
@@ -599,6 +626,56 @@ export function ControlPanel({
               )}
 
               {scriptsView !== 'queue' &&
+                selecting &&
+                foundScripts.map((s) => (
+                  <button
+                    key={s.id}
+                    className="pick-row"
+                    data-on={sel.has(s.id) || undefined}
+                    onClick={() => toggleSel(s.id)}
+                  >
+                    <span className="pick-box">{sel.has(s.id) ? '✓' : ''}</span>
+                    <span className="grow pick-title">{s.title}</span>
+                    <span className="muted" style={{ whiteSpace: 'nowrap' }}>
+                      {s.published ? '✓ salió' : s.recorded ? '✓ grabado' : ''}
+                    </span>
+                  </button>
+                ))}
+
+              {scriptsView !== 'queue' && selecting && (
+                <div className="pick-bar cp-pick-bar">
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      setSel((p) =>
+                        foundScripts.every((s) => p.has(s.id))
+                          ? new Set()
+                          : new Set(foundScripts.map((s) => s.id)),
+                      )
+                    }
+                  >
+                    {foundScripts.every((s) => sel.has(s.id))
+                      ? 'Ninguno'
+                      : `Todos (${foundScripts.length})`}
+                  </button>
+                  <span className="muted">{sel.size} marcados</span>
+                  <button
+                    className="btn danger"
+                    disabled={!sel.size}
+                    onClick={() => {
+                      if (!confirm(`¿Borrar ${sel.size} guion${sel.size === 1 ? '' : 'es'}?`))
+                        return
+                      c.onDeleteMany?.([...sel])
+                      stopSelecting()
+                    }}
+                  >
+                    🗑 Borrar ({sel.size})
+                  </button>
+                </div>
+              )}
+
+              {scriptsView !== 'queue' &&
+                !selecting &&
                 foundScripts.map((s) => (
                   <div className="row" key={s.id} style={{ gap: 6, marginBottom: 8 }}>
                     <button
@@ -648,6 +725,11 @@ export function ControlPanel({
           )}
         </div>
       </div>
+      {ludoOpen && c.ludo && (
+        <Sheet title="Guiones de Ludólogos" onClose={() => setLudoOpen(false)}>
+          <LudoPanel source={c.ludo} onDone={() => setLudoOpen(false)} />
+        </Sheet>
+      )}
     </div>
   )
 }

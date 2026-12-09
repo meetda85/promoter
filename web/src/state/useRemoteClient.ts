@@ -1,3 +1,4 @@
+import { ludoReply } from '../lib/remote/ludoRpc'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStore } from './useStore'
 import { RemoteLink, type LinkStatus } from '../lib/remote/transport'
@@ -54,6 +55,9 @@ export function useRemoteClient(serverUrl: string, room: string, enabled: boolea
             break
           case 'notice':
             useStore.getState().setToast((msg as { text: string }).text)
+            break
+          case 'ludoReply':
+            ludoReply(msg as Parameters<typeof ludoReply>[0])
             break
           case 'hello':
           case 'peers':

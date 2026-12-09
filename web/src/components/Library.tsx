@@ -9,6 +9,7 @@ import { LudoPanel } from './LudoPanel'
 import { QueueEditor } from './QueueEditor'
 import type { HostLinkInfo } from '../state/useRemoteHost'
 import { useUpdate } from '../lib/update'
+import { useBack } from '../state/useBack'
 
 export function Library({ link }: { link: HostLinkInfo }) {
   const scripts = useStore((s) => s.scripts)
@@ -46,6 +47,23 @@ export function Library({ link }: { link: HostLinkInfo }) {
   const queue = useStore((s) => s.queue)
   const setQueue = useStore((s) => s.setQueue)
   const setRecorded = useStore((s) => s.setRecorded)
+  const removeScripts = useStore((s) => s.removeScripts)
+
+  // Seleccionar varios (para borrar, marcar o mandar a la lista del día).
+  const [selecting, setSelecting] = useState(false)
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const stopSelecting = () => {
+    setSelecting(false)
+    setSel(new Set())
+  }
+  useBack(selecting, stopSelecting)
+  const toggleSel = (id: string) =>
+    setSel((p) => {
+      const n = new Set(p)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
 
   const folders = useMemo(
     () => [...new Set(scripts.map((s) => s.folder).filter((f): f is string => !!f))].sort(),
@@ -197,6 +215,13 @@ export function Library({ link }: { link: HostLinkInfo }) {
                 {label}
               </button>
             ))}
+            <button
+              className="chip"
+              data-tone={selecting ? 'ok' : undefined}
+              onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+            >
+              ☑ Seleccionar
+            </button>
           </div>
         )}
         {scripts.length > 0 && shown.length === 0 && (
@@ -214,11 +239,21 @@ export function Library({ link }: { link: HostLinkInfo }) {
 
         <div className="script-list">
           {shown.map((s) => (
-            <div key={s.id} className="script-item" data-current={s.id === currentId}>
+            <div
+              key={s.id}
+              className="script-item"
+              data-current={s.id === currentId}
+              data-picked={(selecting && sel.has(s.id)) || undefined}
+            >
+              {selecting && (
+                <span className="pick-box" data-on={sel.has(s.id) || undefined}>
+                  {sel.has(s.id) ? '✓' : ''}
+                </span>
+              )}
               <button
                 className="grow"
                 style={{ textAlign: 'left', background: 'none', minWidth: 0 }}
-                onClick={() => openPrompter(s.id)}
+                onClick={() => (selecting ? toggleSel(s.id) : openPrompter(s.id))}
               >
                 <h3>{s.title}</h3>
                 <div className="muted">
@@ -230,29 +265,94 @@ export function Library({ link }: { link: HostLinkInfo }) {
                   {queue.includes(s.id) && <span className="badge queue">Hoy</span>}
                 </div>
               </button>
-              <button
-                className="btn ghost icon rec-toggle"
-                data-on={!!s.recordedAt}
-                aria-pressed={!!s.recordedAt}
-                aria-label={s.recordedAt ? 'Quitar marca de grabado' : 'Marcar como grabado'}
-                onClick={() => {
-                  void setRecorded(s.id)
-                  setToast(s.recordedAt ? 'Marca de grabado quitada' : '✓ Marcado como grabado')
-                }}
-              >
-                ✓
-              </button>
-              <button
-                className="btn ghost icon"
-                onClick={() => setMenuId(s.id)}
-                aria-label={`Más opciones de ${s.title}`}
-              >
-                ⋯
-              </button>
+              {!selecting && (
+                <>
+                  <button
+                    className="btn ghost icon rec-toggle"
+                    data-on={!!s.recordedAt}
+                    aria-pressed={!!s.recordedAt}
+                    aria-label={s.recordedAt ? 'Quitar marca de grabado' : 'Marcar como grabado'}
+                    onClick={() => {
+                      void setRecorded(s.id)
+                      setToast(s.recordedAt ? 'Marca de grabado quitada' : '✓ Marcado como grabado')
+                    }}
+                  >
+                    ✓
+                  </button>
+                  <button
+                    className="btn ghost icon"
+                    onClick={() => setMenuId(s.id)}
+                    aria-label={`Más opciones de ${s.title}`}
+                  >
+                    ⋯
+                  </button>
+                </>
+              )}
             </div>
           ))}
         </div>
       </div>
+
+      {selecting && (
+        <div className="select-bar">
+          <span className="count">{sel.size} marcados</span>
+          <button
+            className="btn"
+            onClick={() =>
+              setSel((p) =>
+                shown.every((x) => p.has(x.id)) ? new Set() : new Set(shown.map((x) => x.id)),
+              )
+            }
+          >
+            {shown.length && shown.every((x) => sel.has(x.id))
+              ? 'Ninguno'
+              : `Todos (${shown.length})`}
+          </button>
+          <button
+            className="btn"
+            disabled={!sel.size}
+            onClick={() => {
+              const add = shown
+                .filter((x) => sel.has(x.id) && !queue.includes(x.id))
+                .map((x) => x.id)
+              setQueue([...queue, ...add])
+              setToast(`${add.length} añadidos a la lista del día`)
+              stopSelecting()
+            }}
+          >
+            📋 A la lista
+          </button>
+          <button
+            className="btn"
+            disabled={!sel.size}
+            onClick={() => {
+              const ids = [...sel]
+              const allRec = ids.every((id) => scripts.find((x) => x.id === id)?.recordedAt)
+              ids.forEach((id) => void setRecorded(id, !allRec))
+              setToast(
+                allRec ? 'Marca de grabado quitada' : `✓ ${ids.length} marcados como grabados`,
+              )
+              stopSelecting()
+            }}
+          >
+            ✓ Grabado
+          </button>
+          <button
+            className="btn danger"
+            disabled={!sel.size}
+            onClick={async () => {
+              const n = sel.size
+              if (!confirm(`¿Borrar ${n} guion${n === 1 ? '' : 'es'}? No se puede deshacer.`))
+                return
+              await removeScripts([...sel])
+              setToast(n === 1 ? 'Guion borrado' : `${n} guiones borrados`)
+              stopSelecting()
+            }}
+          >
+            🗑 Borrar ({sel.size})
+          </button>
+        </div>
+      )}
 
       <input
         ref={fileInput}
