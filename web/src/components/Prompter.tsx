@@ -5,6 +5,7 @@ import { themeById } from '../lib/themes'
 import { formatTime, scrollPxPerSecond } from '../lib/text'
 import { ControlPanel, type Controller } from './ControlPanel'
 import { Sheet } from './ui'
+import { importLudo } from '../lib/import/ludologos'
 
 /** Marca de tiempo de la última interacción, para el auto-ocultado del HUD. */
 function useAutoHideControls(active: boolean, delay: number) {
@@ -386,6 +387,13 @@ export function Prompter() {
     queue,
     setQueue: (ids) => useStore.getState().setQueue(ids),
     setRecorded: (id, value) => void useStore.getState().setRecorded(id, value),
+    onLudoImport: () => {
+      const s = useStore.getState()
+      s.setToast('Buscando guiones de Ludólogos…')
+      importLudo(s.scripts, s.upsertScripts)
+        .then((text) => useStore.getState().setToast(text))
+        .catch(() => useStore.getState().setToast('No se pudieron descargar los guiones'))
+    },
     currentId,
     action: (a) => useStore.getState().runAction(a),
     set: (path, value) => useStore.getState().setSettingPath(path, value),

@@ -51,6 +51,7 @@ export const useDirectClient = create<DirectClientState>((set, get) => ({
           if (msg.t === 'state') set({ state: (msg as { state: RemoteState }).state })
           if (msg.t === 'script')
             set({ script: (msg as { script: RemoteScriptDoc | null }).script })
+          if (msg.t === 'notice') useStore.getState().setToast((msg as { text: string }).text)
         },
       })
       const code = await link.acceptOffer(offerCode)

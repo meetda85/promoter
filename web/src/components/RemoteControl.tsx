@@ -225,6 +225,10 @@ export function RemoteControl() {
     },
     onDelete: (id) => live.send({ t: 'deleteScript', id }),
     queue: state.queue,
+    onLudoImport: () => {
+      tap()
+      live.send({ t: 'ludoImport' })
+    },
     setQueue: (ids) => live.send({ t: 'setQueue', ids }),
     setRecorded: (id, value) => {
       tap()

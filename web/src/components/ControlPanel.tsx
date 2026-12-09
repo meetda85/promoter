@@ -35,6 +35,8 @@ export interface Controller {
   queue?: string[]
   setQueue?: (ids: string[]) => void
   setRecorded?: (id: string, value: boolean) => void
+  /** Traer los guiones del Guionero Ludólogos al teleprompter. */
+  onLudoImport?: () => void
 }
 
 type Tab = 'play' | 'text' | 'look' | 'read' | 'scripts'
@@ -570,6 +572,16 @@ export function ControlPanel({
                   onClick={() => c.onNew?.()}
                 >
                   + Guion nuevo
+                </button>
+              )}
+
+              {scriptsView !== 'queue' && c.onLudoImport && (
+                <button
+                  className="btn wide"
+                  style={{ marginBottom: 10 }}
+                  onClick={() => c.onLudoImport?.()}
+                >
+                  🎲 Traer guiones de Ludólogos
                 </button>
               )}
 

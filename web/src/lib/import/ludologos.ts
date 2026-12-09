@@ -212,3 +212,25 @@ export async function autoSyncLudo(
     published: plan.published.length,
   }
 }
+
+/**
+ * Importación completa con las preferencias guardadas (la que lanza el botón
+ * «Traer» del panel y también el mando a distancia). Devuelve un resumen.
+ */
+export async function importLudo(
+  existing: Script[],
+  upsert: (list: Script[]) => Promise<void>,
+): Promise<string> {
+  const prefs = loadLudoPrefs()
+  const catalog = await fetchLudoCatalog()
+  const plan = planLudoImport(catalog.guiones, existing, prefs)
+  const list = [...plan.fresh, ...plan.changed]
+  await upsert([...ludoToScripts(list, existing), ...plan.published])
+  if (!list.length && !plan.published.length) return 'Guiones de Ludólogos: ya estaba todo al día'
+  const parts = [
+    plan.fresh.length && `${plan.fresh.length} nuevos`,
+    plan.changed.length && `${plan.changed.length} actualizados`,
+    plan.published.length && `${plan.published.length} marcados como publicados`,
+  ].filter(Boolean)
+  return `Guiones de Ludólogos: ${parts.join(' · ')}`
+}

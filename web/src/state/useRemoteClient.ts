@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useStore } from './useStore'
 import { RemoteLink, type LinkStatus } from '../lib/remote/transport'
 import type { RemoteMessage, RemoteScriptDoc, RemoteState } from '../lib/remote/protocol'
 
@@ -50,6 +51,9 @@ export function useRemoteClient(serverUrl: string, room: string, enabled: boolea
             break
           case 'script':
             setScript((msg as { script: RemoteScriptDoc | null }).script)
+            break
+          case 'notice':
+            useStore.getState().setToast((msg as { text: string }).text)
             break
           case 'hello':
           case 'peers':
