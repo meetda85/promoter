@@ -22,6 +22,8 @@ const stack: Entry[] = []
 let ignorePops = 0
 let pendingBacks = 0
 let timer: ReturnType<typeof setTimeout> | null = null
+/** Dirección al quitar entradas: cerrar un panel no debe cambiar la URL. */
+let keepUrl: string | null = null
 
 function flush() {
   timer = null
@@ -29,6 +31,7 @@ function flush() {
   const n = pendingBacks
   pendingBacks = 0
   ignorePops++
+  keepUrl = location.href
   history.go(-n)
 }
 
@@ -36,6 +39,8 @@ if (typeof window !== 'undefined') {
   window.addEventListener('popstate', () => {
     if (ignorePops > 0) {
       ignorePops--
+      if (keepUrl && keepUrl !== location.href) history.replaceState(history.state, '', keepUrl)
+      keepUrl = null
       return
     }
     const top = stack.pop()

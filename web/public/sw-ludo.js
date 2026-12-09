@@ -12,6 +12,8 @@ let forced = false
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
+      // Primera instalación: no hay versión anterior que sustituir.
+      if (!self.registration.active) return
       const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       if (!clients.length) return
       const answers = await Promise.all(

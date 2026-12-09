@@ -232,6 +232,39 @@ export function RemoteControl() {
     },
   }
 
+  /**
+   * Lo que lea la cámara, en cualquier pantalla del mando: el QR de la sala es
+   * una dirección web; el del enlace directo, un código propio.
+   */
+  const onScan = (text: string) => {
+    setScanning(false)
+    const raw = text.trim()
+    if (/^https?:\/\//i.test(raw)) {
+      try {
+        const url = new URL(raw)
+        const params = new URLSearchParams(url.hash.split('?')[1] || '')
+        const scanned = (params.get('room') || '').toUpperCase()
+        if (scanned) {
+          // Mismo sitio que esta app: sin servidor explícito, así se conecta
+          // por wss:// en https. Si es otro, se guarda con su protocolo.
+          const srv = url.host === location.host ? '' : `${url.protocol}//${url.host}`
+          useDirectClient.getState().stop()
+          setRoom(scanned)
+          setServer(srv)
+          setSettingPath('remote.serverUrl', srv)
+          setMode('relay')
+          return
+        }
+      } catch {
+        /* no era una dirección usable */
+      }
+      useStore.getState().setToast('Ese código no es de Ludoprompter')
+      return
+    }
+    void useDirectClient.getState().accept(raw)
+    setMode('direct')
+  }
+
   /** Salir de verdad: corta el enlace y vuelve a la biblioteca. */
   const leave = () => {
     useDirectClient.getState().stop()
@@ -298,10 +331,7 @@ export function RemoteControl() {
           <button
             className="btn primary wide big"
             style={{ marginBottom: 10 }}
-            onClick={() => {
-              setMode('direct')
-              setScanning(true)
-            }}
+            onClick={() => setScanning(true)}
           >
             📷 Escanear el código del teleprompter
           </button>
@@ -362,34 +392,8 @@ export function RemoteControl() {
           <QrScanner
             title="Escanea el código del teleprompter"
             hint="Está en Ajustes → Mando de red del otro teléfono"
-            onClose={() => {
-              setScanning(false)
-              setMode('direct')
-            }}
-            onResult={(text) => {
-              setScanning(false)
-              // El QR del relay es una URL; el del enlace directo, un código propio.
-              if (/^https?:\/\//i.test(text)) {
-                try {
-                  const url = new URL(text)
-                  const params = new URLSearchParams(url.hash.split('?')[1] || '')
-                  const scanned = (params.get('room') || '').toUpperCase()
-                  if (scanned) {
-                    setRoom(scanned)
-                    setServer(url.host)
-                    setSettingPath('remote.serverUrl', url.host)
-                    setMode('relay')
-                    return
-                  }
-                } catch {
-                  /* no era una URL usable */
-                }
-                setMode('choose')
-                return
-              }
-              void useDirectClient.getState().accept(text)
-              setMode('direct')
-            }}
+            onClose={() => setScanning(false)}
+            onResult={onScan}
           />
         )}
       </div>
@@ -500,10 +504,7 @@ export function RemoteControl() {
             title="Escanea el código del teleprompter"
             hint="Está en Ajustes → Mando de red → Directo"
             onClose={() => setScanning(false)}
-            onResult={(text) => {
-              setScanning(false)
-              void direct.accept(text)
-            }}
+            onResult={onScan}
           />
         )}
         {leaveSheet}
@@ -619,9 +620,22 @@ export function RemoteControl() {
         {!state && (
           <div className="empty">
             Esperando al teleprompter…
-            <div className="muted" style={{ marginTop: 10 }}>
-              Comprueba que el otro teléfono tiene Ludoprompter abierto y el enlace activo.
+            <div className="muted" style={{ marginTop: 10, maxWidth: 420, marginInline: 'auto' }}>
+              {mode === 'relay' ? (
+                <>
+                  En el otro teléfono abre Ludoprompter y comprueba que arriba dice «Sala lista» y
+                  que su código (⚙ → Mando de red) es <b>{room}</b>. Si lo tenía con la pantalla
+                  apagada, enciéndela: se vuelve a conectar solo en unos segundos.
+                </>
+              ) : (
+                'Comprueba que el otro teléfono tiene Ludoprompter abierto.'
+              )}
             </div>
+            {live.retry && (
+              <button className="btn" style={{ marginTop: 14 }} onClick={() => live.retry?.()}>
+                Reintentar ahora
+              </button>
+            )}
           </div>
         )}
 
