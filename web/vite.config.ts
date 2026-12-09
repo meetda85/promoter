@@ -16,6 +16,7 @@ export default defineConfig({
         'icons/apple-touch-icon.png',
       ],
       workbox: {
+        importScripts: ['sw-ludo.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // El relay de control remoto nunca debe pasar por el service worker.
         navigateFallbackDenylist: [/^\/ws/, /^\/api/],

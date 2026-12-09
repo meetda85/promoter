@@ -37,6 +37,13 @@ export const useUpdate = create<UpdateState>((set) => ({
 export const BUILD_TIME: string = __BUILD_TIME__
 
 if ('serviceWorker' in navigator) {
+  // Contesta al service worker nuevo: «esta ventana ya sabe actualizarse sola»
+  // (ver public/sw-ludo.js).
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if ((e.data as { type?: string } | null)?.type === 'LUDO_PING') e.ports[0]?.postMessage('pong')
+  })
+  navigator.serviceWorker.startMessages()
+
   const updateSW = registerSW({
     onNeedRefresh() {
       useUpdate.setState({ apply: () => void updateSW(true) })
