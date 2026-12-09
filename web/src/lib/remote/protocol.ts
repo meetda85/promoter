@@ -36,6 +36,8 @@ export type HostMessage =
   | { t: 'state'; state: RemoteState }
   | { t: 'script'; script: RemoteScriptDoc | null }
   | { t: 'pong'; ts: number }
+  /** Aviso corto para enseñar en el mando (resultado de una orden). */
+  | { t: 'notice'; text: string }
 
 export type RemoteMessage =
   | { t: 'hello' }
@@ -51,6 +53,7 @@ export type RemoteMessage =
   | { t: 'deleteScript'; id: string }
   | { t: 'setRecorded'; id: string; value: boolean }
   | { t: 'setQueue'; ids: string[] }
+  | { t: 'ludoImport' }
 
 /** Mensajes que añade el propio relay. */
 export type ServerMessage =

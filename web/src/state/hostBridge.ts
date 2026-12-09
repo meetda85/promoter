@@ -3,6 +3,7 @@ import { sendPrompterCommand } from './bus'
 import type { Link } from '../lib/remote/link'
 import type { AnyMessage, RemoteScriptDoc, RemoteState } from '../lib/remote/protocol'
 import type { ActionId } from '../lib/types'
+import { importLudo } from '../lib/import/ludologos'
 import type { View } from './useStore'
 
 /**
@@ -123,6 +124,20 @@ export function handleHostMessage(
       void store.setRecorded(id, value).then(replyState)
       break
     }
+
+    case 'ludoImport':
+      // Lo hace el teleprompter, que es donde viven los guiones.
+      reply({ t: 'notice', text: 'Buscando guiones de Ludólogos…' })
+      importLudo(store.scripts, store.upsertScripts)
+        .then((text) => {
+          useStore.getState().setToast(text)
+          reply({ t: 'notice', text })
+          replyState()
+        })
+        .catch(() =>
+          reply({ t: 'notice', text: 'No se pudieron descargar los guiones. ¿Hay Internet?' }),
+        )
+      break
 
     case 'setQueue':
       store.setQueue((msg as { ids: string[] }).ids)
