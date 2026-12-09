@@ -1,4 +1,6 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { useBack } from '../state/useBack'
 
 export function Switch({
   checked,
@@ -45,6 +47,119 @@ export function ToggleRow({
   )
 }
 
+/**
+ * Deslizador táctil que no estorba al desplazarse.
+ *
+ * El `<input type="range">` nativo atrapa el dedo en cuanto lo toca: al querer
+ * bajar por el panel de ajustes se cambiaba un valor sin querer o la página no
+ * se movía. Este sólo se arrastra si el gesto es claramente horizontal; si es
+ * vertical, el navegador desplaza la página como siempre (touch-action: pan-y).
+ * Un toque sin arrastrar salta a ese punto.
+ */
+export function Range({
+  value,
+  min,
+  max,
+  step = 1,
+  onChange,
+  label,
+}: {
+  value: number
+  min: number
+  max: number
+  step?: number
+  onChange: (v: number) => void
+  label: string
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const gesture = useRef<{ id: number; x: number; y: number; dragging: boolean } | null>(null)
+  const span = max - min || 1
+  const frac = Math.max(0, Math.min(1, (value - min) / span))
+
+  const snap = (v: number) => {
+    const stepped = Math.round((v - min) / step) * step + min
+    const decimals = (String(step).split('.')[1] || '').length
+    return Math.max(min, Math.min(max, Number(stepped.toFixed(decimals))))
+  }
+  const valueAt = (clientX: number) => {
+    const r = ref.current!.getBoundingClientRect()
+    // La pista empieza y acaba a medio pulgar de los bordes.
+    return snap(min + ((clientX - r.left - 13) / Math.max(1, r.width - 26)) * span)
+  }
+  const emit = (v: number) => {
+    if (v !== value) onChange(v)
+  }
+
+  return (
+    <div
+      ref={ref}
+      className="range"
+      role="slider"
+      tabIndex={0}
+      aria-label={label}
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      onPointerDown={(e) => {
+        gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dragging: false }
+        // Con ratón o lápiz no hay ambigüedad: se arrastra desde ya.
+        if (e.pointerType !== 'touch') {
+          gesture.current.dragging = true
+          ref.current?.setPointerCapture(e.pointerId)
+          emit(valueAt(e.clientX))
+        }
+      }}
+      onPointerMove={(e) => {
+        const g = gesture.current
+        if (!g || g.id !== e.pointerId) return
+        if (!g.dragging) {
+          const dx = Math.abs(e.clientX - g.x)
+          const dy = Math.abs(e.clientY - g.y)
+          if (dy > 8 && dy > dx) {
+            gesture.current = null // es un desplazamiento: que lo haga la página
+            return
+          }
+          if (dx < 6) return
+          g.dragging = true
+          ref.current?.setPointerCapture(e.pointerId)
+        }
+        emit(valueAt(e.clientX))
+      }}
+      onPointerUp={(e) => {
+        const g = gesture.current
+        gesture.current = null
+        if (!g || g.id !== e.pointerId) return
+        if (!g.dragging) emit(valueAt(e.clientX)) // toque: salta ahí
+      }}
+      onPointerCancel={() => {
+        gesture.current = null
+      }}
+      onKeyDown={(e) => {
+        const big = (max - min) / 10
+        const delta =
+          e.key === 'ArrowRight' || e.key === 'ArrowUp'
+            ? step
+            : e.key === 'ArrowLeft' || e.key === 'ArrowDown'
+              ? -step
+              : e.key === 'PageUp'
+                ? big
+                : e.key === 'PageDown'
+                  ? -big
+                  : null
+        if (delta === null) return
+        e.preventDefault()
+        e.stopPropagation()
+        emit(snap(value + delta))
+      }}
+    >
+      <div className="range-track">
+        <div className="range-fill" style={{ width: `${frac * 100}%` }} />
+      </div>
+      <div className="range-thumb" style={{ left: `calc(13px + (100% - 26px) * ${frac})` }} />
+    </div>
+  )
+}
+
 export function Slider({
   label,
   value,
@@ -64,23 +179,26 @@ export function Slider({
   onChange: (v: number) => void
   format?: (v: number) => string
 }) {
+  const decimals = (String(step).split('.')[1] || '').length
+  const nudge = (dir: 1 | -1) =>
+    onChange(Math.max(min, Math.min(max, Number((value + dir * step).toFixed(decimals)))))
   return (
     <div className="field">
       <div className="row between">
         <label>{label}</label>
-        <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>
-          {format ? format(value) : `${Math.round(value * 100) / 100}${suffix}`}
-        </span>
+        <div className="stepper">
+          <button type="button" aria-label={`Menos ${label}`} onClick={() => nudge(-1)}>
+            −
+          </button>
+          <span className="muted" style={{ fontVariantNumeric: 'tabular-nums' }}>
+            {format ? format(value) : `${Math.round(value * 100) / 100}${suffix}`}
+          </span>
+          <button type="button" aria-label={`Más ${label}`} onClick={() => nudge(1)}>
+            +
+          </button>
+        </div>
       </div>
-      <input
-        className="slider"
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
+      <Range label={label} value={value} min={min} max={max} step={step} onChange={onChange} />
     </div>
   )
 }
@@ -127,10 +245,19 @@ export function Sheet({
     return () => window.removeEventListener('keydown', onEsc)
   }, [onClose])
 
-  return (
-    <>
+  // «Atrás» en el teléfono cierra el panel en vez de salir de la pantalla.
+  useBack(true, onClose)
+
+  // Fuera del árbol del prompter: allí los gestos táctiles están bloqueados
+  // para el desplazamiento del texto y el panel no se dejaba desplazar.
+  return createPortal(
+    <div
+      className="sheet-layer"
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerUp={(e) => e.stopPropagation()}
+    >
       <div className="sheet-backdrop" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-label={title}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="grabber" />
         <header>
           <h2>{title}</h2>
@@ -141,7 +268,8 @@ export function Sheet({
         </header>
         <div className="body">{children}</div>
       </div>
-    </>
+    </div>,
+    document.body,
   )
 }
 

@@ -1,4 +1,4 @@
-export type ScriptSource = 'manual' | 'local' | 'drive' | 'paste'
+export type ScriptSource = 'manual' | 'local' | 'drive' | 'paste' | 'ludologos'
 
 export interface Marker {
   id: string
@@ -18,6 +18,12 @@ export interface Script {
   /** Referencia al origen (id de Drive, nombre del archivo…). */
   sourceRef?: string
   folder?: string
+  /** Cuándo se trajo del origen por última vez; si `updatedAt` es posterior, se editó aquí. */
+  importedAt?: number
+  /** Se marcó como grabado (toma buena) en esta fecha. */
+  recordedAt?: number
+  /** Fecha AAAA-MM-DD en que salió publicado (viene del Guionero). */
+  publishedOn?: string
   createdAt: number
   updatedAt: number
 }
@@ -130,6 +136,8 @@ export type ActionId =
   | 'library'
   | 'nextScript'
   | 'prevScript'
+  | 'markRecorded'
+  | 'recordedNext'
   | 'fullscreen'
 
 export interface KeyBinding {

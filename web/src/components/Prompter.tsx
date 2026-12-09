@@ -36,6 +36,7 @@ export function Prompter() {
   const markers = useStore((s) => s.markers)
   const info = useStore((s) => s.info)
   const scripts = useStore((s) => s.scripts)
+  const queue = useStore((s) => s.queue)
   const currentId = useStore((s) => s.currentId)
 
   const [panel, setPanel] = useState(false)
@@ -375,7 +376,16 @@ export function Prompter() {
     status,
     info,
     markers,
-    scripts: scripts.map((s) => ({ id: s.id, title: s.title, wordCount: s.wordCount })),
+    scripts: scripts.map((s) => ({
+      id: s.id,
+      title: s.title,
+      wordCount: s.wordCount,
+      recorded: !!s.recordedAt || undefined,
+      published: !!s.publishedOn || undefined,
+    })),
+    queue,
+    setQueue: (ids) => useStore.getState().setQueue(ids),
+    setRecorded: (id, value) => void useStore.getState().setRecorded(id, value),
     currentId,
     action: (a) => useStore.getState().runAction(a),
     set: (path, value) => useStore.getState().setSettingPath(path, value),
@@ -563,12 +573,23 @@ export function Prompter() {
         </div>
       </div>
 
+      {status === 'finished' && !panel && (
+        <FinishCard
+          recorded={!!scripts.find((x) => x.id === currentId)?.recordedAt}
+          queuePos={currentId ? queue.indexOf(currentId) : -1}
+          queueLen={queue.length}
+          nextTitle={
+            currentId && queue.indexOf(currentId) >= 0
+              ? scripts.find((x) => x.id === queue[queue.indexOf(currentId) + 1])?.title
+              : undefined
+          }
+        />
+      )}
+
       {panel && (
-        <div onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}>
-          <Sheet title="Controles" onClose={() => setPanel(false)}>
-            <ControlPanel c={controller} />
-          </Sheet>
-        </div>
+        <Sheet title="Controles" onClose={() => setPanel(false)}>
+          <ControlPanel c={controller} />
+        </Sheet>
       )}
     </div>
   )
@@ -581,4 +602,57 @@ async function toggleFullscreen() {
   } catch {
     /* iOS Safari no permite pantalla completa fuera de un vídeo */
   }
+}
+
+/** Al terminar un guion: marcarlo como grabado y pasar al siguiente de la lista. */
+function FinishCard({
+  recorded,
+  queuePos,
+  queueLen,
+  nextTitle,
+}: {
+  recorded: boolean
+  queuePos: number
+  queueLen: number
+  nextTitle?: string
+}) {
+  const run = (a: Parameters<ReturnType<typeof useStore.getState>['runAction']>[0]) =>
+    useStore.getState().runAction(a)
+  return (
+    <div
+      className="finish-card"
+      onPointerDown={(e) => e.stopPropagation()}
+      onPointerUp={(e) => e.stopPropagation()}
+    >
+      <div className="finish-title">
+        Fin del guion
+        {queuePos >= 0 && (
+          <span className="muted">
+            {' '}
+            · lista {queuePos + 1} de {queueLen}
+          </span>
+        )}
+      </div>
+      {nextTitle && <div className="muted">Sigue: {nextTitle}</div>}
+      <div className="finish-actions">
+        {nextTitle ? (
+          <button className="btn primary big" onClick={() => run('recordedNext')}>
+            ✓ Grabado y siguiente
+          </button>
+        ) : (
+          <button className="btn primary big" onClick={() => run('markRecorded')}>
+            {recorded ? '✓ Grabado' : '✓ Marcar como grabado'}
+          </button>
+        )}
+        <button className="btn big" onClick={() => run('restart')}>
+          ↺ Repetir
+        </button>
+        {nextTitle && (
+          <button className="btn big" onClick={() => run('nextScript')}>
+            Siguiente sin marcar
+          </button>
+        )}
+      </div>
+    </div>
+  )
 }

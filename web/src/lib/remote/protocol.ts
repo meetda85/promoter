@@ -5,6 +5,8 @@ export interface RemoteScriptSummary {
   id: string
   title: string
   wordCount: number
+  recorded?: boolean
+  published?: boolean
 }
 
 /** Foto completa del prompter, para que el mando pinte el mismo menú. */
@@ -19,6 +21,8 @@ export interface RemoteState {
   prompter: PrompterSettings
   view: View
   controlsVisible: boolean
+  /** Lista de grabación del día (ids en orden). */
+  queue?: string[]
 }
 
 /** Guion completo, tal y como viaja hacia el mando para poder editarlo. */
@@ -45,6 +49,8 @@ export type RemoteMessage =
   | { t: 'saveScript'; id: string; title: string; html: string }
   | { t: 'newScript' }
   | { t: 'deleteScript'; id: string }
+  | { t: 'setRecorded'; id: string; value: boolean }
+  | { t: 'setQueue'; ids: string[] }
 
 /** Mensajes que añade el propio relay. */
 export type ServerMessage =

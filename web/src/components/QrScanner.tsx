@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useBack } from '../state/useBack'
 
 interface BarcodeDetectorLike {
   detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]>
@@ -30,6 +31,8 @@ export function QrScanner({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [error, setError] = useState<string | null>(null)
+
+  useBack(true, onClose)
 
   useEffect(() => {
     let stream: MediaStream | null = null

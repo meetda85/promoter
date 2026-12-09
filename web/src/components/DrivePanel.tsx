@@ -43,7 +43,7 @@ export function DrivePanel({ onImported }: { onImported: () => void }) {
     return (
       <div>
         <div className="muted" style={{ marginBottom: 14 }}>
-          Promoter se conecta a tu Drive con tu propio ID de cliente de Google, así que ningún
+          Ludoprompter se conecta a tu Drive con tu propio ID de cliente de Google, así que ningún
           servidor intermedio ve tus documentos. Créalo en Google Cloud → «Credenciales» → «ID de
           cliente de OAuth» de tipo <b>Aplicación web</b> y añade el origen desde el que abres esta
           app.

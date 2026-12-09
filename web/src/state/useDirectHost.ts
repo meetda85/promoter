@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { DirectLink } from '../lib/remote/direct'
 import type { LinkStatus } from '../lib/remote/link'
 import { handleHostMessage, registerHostLink, snapshot } from './hostBridge'
+import { useStore } from './useStore'
 
 interface DirectHostState {
   status: LinkStatus
@@ -35,6 +36,7 @@ export const useDirectHost = create<DirectHostState>((set) => ({
       link?.close()
       unregister?.()
       link = new DirectLink({
+        rescueServer: () => useStore.getState().settings.remote.serverUrl,
         onStatus: (status, detail) => set({ status, detail }),
         onMessage: (msg) =>
           handleHostMessage(

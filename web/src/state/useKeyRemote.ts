@@ -33,6 +33,8 @@ export function useKeyRemote(): void {
 
       if (isTypingTarget(e.target)) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
+      // Con un panel abierto, Esc lo cierra a él y no saca del prompter.
+      if (code === 'Escape' && document.querySelector('.sheet-layer')) return
 
       const state = useStore.getState()
       const profile =

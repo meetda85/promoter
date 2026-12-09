@@ -176,6 +176,8 @@ export const ACTION_LABELS: Record<string, string> = {
   toggleControls: 'Mostrar / ocultar controles',
   library: 'Volver a la biblioteca',
   nextScript: 'Siguiente guion',
+  markRecorded: 'Marcar como grabado',
+  recordedNext: 'Grabado y siguiente',
   prevScript: 'Guion anterior',
   fullscreen: 'Pantalla completa',
 }

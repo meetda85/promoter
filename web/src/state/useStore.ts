@@ -36,6 +36,8 @@ interface State {
   markers: Marker[]
   controlsVisible: boolean
   toast: string | null
+  /** Lista de grabación del día: ids de guion en orden. */
+  queue: string[]
 
   init: () => Promise<void>
   setView: (v: View) => void
@@ -45,6 +47,11 @@ interface State {
   saveScript: (script: Script) => Promise<void>
   createScript: (partial?: Partial<Script>) => Promise<Script>
   removeScript: (id: string) => Promise<void>
+  setQueue: (ids: string[]) => void
+  /** Marca o desmarca un guion como grabado. Sin `value`, alterna. */
+  setRecorded: (id: string, value?: boolean) => Promise<void>
+  /** Guarda de golpe guiones ya completos (importaciones masivas). */
+  upsertScripts: (scripts: Script[]) => Promise<void>
   selectScript: (id: string | null) => void
   openPrompter: (id: string) => void
   openEditor: (id: string) => void
@@ -94,6 +101,23 @@ function setByPath<T extends object>(obj: T, path: string, value: unknown): T {
   return copy
 }
 
+const QUEUE_KEY = 'ludoprompter.queue'
+function loadQueue(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]') as unknown
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+  } catch {
+    return []
+  }
+}
+function saveQueue(q: string[]) {
+  try {
+    localStorage.setItem(QUEUE_KEY, JSON.stringify(q))
+  } catch {
+    /* ventana privada */
+  }
+}
+
 export const useStore = create<State>((set, get) => ({
   ready: false,
   view: 'library',
@@ -107,6 +131,7 @@ export const useStore = create<State>((set, get) => ({
   markers: [],
   controlsVisible: true,
   toast: null,
+  queue: loadQueue(),
 
   async init() {
     const [scripts, stored] = await Promise.all([db.listScripts(), db.loadSettings()])
@@ -120,7 +145,8 @@ export const useStore = create<State>((set, get) => ({
     }
     if (!settings.remote.room) settings.remote.room = makeRoomCode()
 
-    set({ scripts, settings, ready: true })
+    const known = new Set(scripts.map((x) => x.id))
+    set((s) => ({ scripts, settings, ready: true, queue: s.queue.filter((id) => known.has(id)) }))
     persistSettings(settings)
   },
 
@@ -171,11 +197,41 @@ export const useStore = create<State>((set, get) => ({
     return script
   },
 
+  setQueue(ids) {
+    const queue = [...new Set(ids)]
+    saveQueue(queue)
+    set({ queue })
+  },
+
+  async setRecorded(id, value) {
+    const found = get().scripts.find((x) => x.id === id)
+    if (!found) return
+    const on = value ?? !found.recordedAt
+    const next: Script = { ...found, recordedAt: on ? Date.now() : undefined }
+    // Marcar no es editar: no toca `updatedAt`, para no reordenar la lista
+    // ni confundir la sincronización con el Guionero.
+    await db.putScript(next)
+    set((s) => ({ scripts: s.scripts.map((x) => (x.id === id ? next : x)) }))
+  },
+
+  async upsertScripts(list) {
+    if (!list.length) return
+    await db.putScripts(list)
+    const ids = new Set(list.map((x) => x.id))
+    set((s) => ({
+      scripts: [...list, ...s.scripts.filter((x) => !ids.has(x.id))].sort(
+        (a, b) => b.updatedAt - a.updatedAt,
+      ),
+    }))
+  },
+
   async removeScript(id) {
     await db.deleteScript(id)
+    if (get().queue.includes(id)) saveQueue(get().queue.filter((x) => x !== id))
     set((s) => ({
       scripts: s.scripts.filter((x) => x.id !== id),
       currentId: s.currentId === id ? null : s.currentId,
+      queue: s.queue.includes(id) ? s.queue.filter((x) => x !== id) : s.queue,
     }))
   },
 
@@ -350,8 +406,31 @@ export const useStore = create<State>((set, get) => ({
       case 'library':
         set({ view: 'library', status: 'idle', controlsVisible: true })
         break
+      case 'markRecorded':
+        if (s.currentId) {
+          const was = !!s.scripts.find((x) => x.id === s.currentId)?.recordedAt
+          void s
+            .setRecorded(s.currentId)
+            .then(() => s.setToast(was ? 'Marca de grabado quitada' : '✓ Marcado como grabado'))
+        }
+        break
+      case 'recordedNext':
+        if (s.currentId) void s.setRecorded(s.currentId, true)
+        get().runAction('nextScript')
+        break
       case 'nextScript':
       case 'prevScript': {
+        // Si el guion está en la lista del día, se avanza por la lista.
+        const qi = s.currentId ? s.queue.indexOf(s.currentId) : -1
+        if (qi >= 0) {
+          const target = s.queue[qi + (action === 'nextScript' ? 1 : -1)]
+          if (target) s.openPrompter(target)
+          else
+            s.setToast(
+              action === 'nextScript' ? 'Fin de la lista del día 🎉' : 'Es el primero de la lista',
+            )
+          break
+        }
         const list = s.scripts
         if (!list.length) break
         const i = Math.max(

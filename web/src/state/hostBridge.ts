@@ -26,7 +26,13 @@ export function snapshot(): RemoteState {
   const s = useStore.getState()
   const current = s.scripts.find((x) => x.id === s.currentId) || null
   return {
-    scripts: s.scripts.map((x) => ({ id: x.id, title: x.title, wordCount: x.wordCount })),
+    scripts: s.scripts.map((x) => ({
+      id: x.id,
+      title: x.title,
+      wordCount: x.wordCount,
+      recorded: !!x.recordedAt || undefined,
+      published: !!x.publishedOn || undefined,
+    })),
     currentId: s.currentId,
     currentTitle: current?.title || '',
     status: s.status,
@@ -36,6 +42,7 @@ export function snapshot(): RemoteState {
     prompter: s.settings.prompter,
     view: s.view,
     controlsVisible: s.controlsVisible,
+    queue: s.queue,
   }
 }
 
@@ -109,6 +116,17 @@ export function handleHostMessage(
         reply({ t: 'script', script: { id: created.id, title: created.title, html: created.html } })
         replyState()
       })
+      break
+
+    case 'setRecorded': {
+      const { id, value } = msg as { id: string; value: boolean }
+      void store.setRecorded(id, value).then(replyState)
+      break
+    }
+
+    case 'setQueue':
+      store.setQueue((msg as { ids: string[] }).ids)
+      replyState()
       break
 
     case 'deleteScript':

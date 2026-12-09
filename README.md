@@ -1,4 +1,4 @@
-# Promoter — Teleprompter con control remoto
+# Ludoprompter — Teleprompter con control remoto para Ludólogos
 
 App de teleprompter **instalable** (PWA) que funciona igual en Android y en iPhone/iPad, con:
 
@@ -20,6 +20,56 @@ App de teleprompter **instalable** (PWA) que funciona igual en Android y en iPho
 - **Edición del guion a distancia**: desde el mando se abre el mismo editor completo, se corrige el
   texto, se crean guiones nuevos y se ponen en pantalla. Cómodo con una tableta de mando y el
   teléfono ya montado en el trípode.
+- **Guiones de Ludólogos integrados**: los guiones del Guionero se traen con un botón
+  (🎲 Ludólogos), con buscador, sin duplicar y sin pisar lo que se haya editado en la app.
+
+---
+
+## Guiones de Ludólogos
+
+Los guiones viven en `web/public/guiones/ludologos.json`, generado desde el artefacto
+«Guionero Ludólogos». Para actualizarlo, descarga `data/guiones.json` (y opcionalmente el
+`index.html`, para saber qué reels ya salieron) y ejecuta:
+
+```bash
+node scripts/sync-ludologos.mjs ruta/a/guiones.json ruta/a/index.html
+```
+
+Haz commit y push a la rama principal: **no hace falta redesplegar**. La app lee la lista
+directamente de GitHub (`raw.githubusercontent.com/meetda85/promoter/HEAD/…`) y usa la copia que
+lleva dentro sólo si no hay Internet.
+
+En la app, **🎲 Ludólogos → Traer** añade los nuevos y actualiza los que cambiaron. A partir de la
+primera vez, cada vez que se abre la app trae sola lo nuevo (se puede apagar en ese mismo panel).
+Los que hayas editado en la app no se tocan salvo que lo pidas. Las notas de producción entran como
+«notas»: se ven en el editor y no salen en el teleprompter. Los reels que ya salieron se marcan
+como «Salió».
+
+## Grabación del día
+
+- **✓ Grabado**: en cada guion de la biblioteca, en el panel de controles y en el mando. Filtros
+  «Por grabar», «Grabados» y «Ya salieron».
+- **📋 Lista del día**: escoge y ordena los guiones de la sesión. Al terminar uno, el
+  teleprompter ofrece «✓ Grabado y siguiente», «Repetir» o «Siguiente sin marcar»; lo mismo
+  desde el mando y con las acciones del mando Bluetooth (*Grabado y siguiente*, *Siguiente
+  guion*).
+
+## Navegación y pantallas
+
+- El botón o gesto **«atrás»** del teléfono cierra el panel abierto o vuelve a la biblioteca; ya
+  no saca de la app. En el mando pide confirmación antes de desconectar.
+- Los deslizadores sólo se arrastran con un gesto de lado: deslizar hacia arriba o abajo mueve
+  la página. Cada ajuste tiene además botones − y +.
+- Diseño adaptado a teléfonos estrechos (pantalla exterior de los plegables), a la pantalla
+  interior del Fold y a tabletas: biblioteca en cuadrícula, paneles centrados o laterales y el
+  mando en dos columnas (transporte fijo a la izquierda, ajustes a la derecha).
+
+## Enlace directo: reconexión
+
+Si la wifi parpadea, el enlace directo se recupera solo y el mando no sale de su pantalla. Si se
+corta del todo, los dos teléfonos se vuelven a encontrar automáticamente a través del servidor de
+enlace (una sala secreta acordada al emparejarse), sin volver a escanear. Sólo si no hay ningún
+servidor alcanzable pide escanear de nuevo.
 
 ---
 
@@ -131,12 +181,12 @@ misma app; el segundo entra en modo mando al escanear el QR.
 ### 1. Mando Bluetooth
 
 Casi todos los mandos de teleprompter, pedales y clickers se emparejan con el teléfono como si
-fueran un **teclado**. Empareja el mando desde los ajustes Bluetooth del sistema y abre Promoter →
+fueran un **teclado**. Empareja el mando desde los ajustes Bluetooth del sistema y abre Ludoprompter →
 ⚙ → **Bluetooth**.
 
 Vienen cuatro perfiles listos: *Universal*, *Pedal de 2 botones*, *Disparador de selfies* y *Puntero
 de presentaciones*. Si tu mando manda otras teclas, pulsa la acción que quieras («Play / Pausa»,
-«Reiniciar»…) y después el botón físico: Promoter lo aprende y crea una copia editable del perfil.
+«Reiniciar»…) y después el botón físico: Ludoprompter lo aprende y crea una copia editable del perfil.
 
 Perfil universal por defecto:
 
@@ -230,16 +280,16 @@ sólo reenvía mensajes de control; **los guiones nunca salen del teléfono**.
 
 ## Google Drive
 
-Promoter se conecta a Drive con **tu propio ID de cliente de OAuth**, así que ningún servidor
+Ludoprompter se conecta a Drive con **tu propio ID de cliente de OAuth**, así que ningún servidor
 intermedio ve tus documentos.
 
 1. En [Google Cloud Console](https://console.cloud.google.com/) crea un proyecto y activa la
    **Google Drive API**.
 2. Pantalla de consentimiento → tipo *Externo* → añade tu cuenta como usuario de prueba.
 3. Credenciales → **ID de cliente de OAuth** → tipo **Aplicación web**.
-4. En «Orígenes autorizados de JavaScript» añade la dirección desde la que abres Promoter
+4. En «Orígenes autorizados de JavaScript» añade la dirección desde la que abres Ludoprompter
    (por ejemplo `http://192.168.1.20:8080`, y también `http://localhost:5173` si desarrollas).
-5. Copia el ID (`…apps.googleusercontent.com`) en Promoter → ⚙ → Datos → «ID de cliente OAuth».
+5. Copia el ID (`…apps.googleusercontent.com`) en Ludoprompter → ⚙ → Datos → «ID de cliente OAuth».
 
 Se importan Documentos de Google (conservando negritas, colores y encabezados), `.docx`, `.txt`,
 `.md` y `.rtf`. El permiso pedido es de **sólo lectura** y el token vive únicamente en memoria.

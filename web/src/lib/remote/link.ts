@@ -52,7 +52,7 @@ export async function packCode(payload: unknown): Promise<string> {
 
 export async function unpackCode<T>(code: string): Promise<T> {
   const clean = code.trim()
-  if (!clean.startsWith(PREFIX)) throw new Error('Ese código no es de Promoter')
+  if (!clean.startsWith(PREFIX)) throw new Error('Ese código no es de Ludoprompter')
   const mode = clean[PREFIX.length]
   const body = fromBase64Url(clean.slice(PREFIX.length + 1))
   const bytes = mode === 'z' ? await through(body, new DecompressionStream('deflate-raw')) : body

@@ -1,11 +1,14 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useStore } from '../state/useStore'
 import { ACCEPTED_EXTENSIONS, importFiles } from '../lib/import/local'
 import { textToHtml } from '../lib/text'
 import { Sheet } from './ui'
 import { DrivePanel } from './DrivePanel'
 import { SettingsView } from './SettingsView'
+import { LudoPanel } from './LudoPanel'
+import { QueueEditor } from './QueueEditor'
 import type { HostLinkInfo } from '../state/useRemoteHost'
+import { useUpdate } from '../lib/update'
 
 export function Library({ link }: { link: HostLinkInfo }) {
   const scripts = useStore((s) => s.scripts)
@@ -15,11 +18,72 @@ export function Library({ link }: { link: HostLinkInfo }) {
   const openPrompter = useStore((s) => s.openPrompter)
   const openEditor = useStore((s) => s.openEditor)
   const setToast = useStore((s) => s.setToast)
+  const applyUpdate = useUpdate((s) => s.apply)
 
-  const [sheet, setSheet] = useState<null | 'add' | 'paste' | 'drive' | 'settings'>(null)
+  const [sheet, setSheet] = useState<
+    null | 'add' | 'paste' | 'drive' | 'settings' | 'ludo' | 'queue'
+  >(null)
   const [paste, setPaste] = useState('')
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState('')
+  const [filter, setFilterState] = useState<string>(() => {
+    try {
+      return localStorage.getItem('ludoprompter.filter') || 'all'
+    } catch {
+      return 'all'
+    }
+  })
+  const setFilter = (f: string) => {
+    setFilterState(f)
+    try {
+      localStorage.setItem('ludoprompter.filter', f)
+    } catch {
+      /* da igual */
+    }
+  }
+  const [menuId, setMenuId] = useState<string | null>(null)
+  const queue = useStore((s) => s.queue)
+  const setQueue = useStore((s) => s.setQueue)
+  const setRecorded = useStore((s) => s.setRecorded)
+
+  const folders = useMemo(
+    () => [...new Set(scripts.map((s) => s.folder).filter((f): f is string => !!f))].sort(),
+    [scripts],
+  )
+  const filters: [string, string][] = [
+    ['all', 'Todos'],
+    ['pending', 'Por grabar'],
+    ['recorded', 'Grabados'],
+    ['published', 'Ya salieron'],
+    ...(folders.length ? ([['mine', 'Míos']] as [string, string][]) : []),
+  ]
+  const shown = useMemo(() => {
+    const fold = (t: string) =>
+      t
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+    const q = fold(query.trim())
+    return scripts.filter((s) => {
+      if (filter === 'pending' && (s.recordedAt || s.publishedOn)) return false
+      if (filter === 'recorded' && (!s.recordedAt || s.publishedOn)) return false
+      if (filter === 'published' && !s.publishedOn) return false
+      if (filter === 'mine' && s.folder) return false
+      if (!q) return true
+      return fold(s.title + ' ' + s.text).includes(q)
+    })
+  }, [scripts, query, filter])
+  const queueItems = queue
+    .map((id) => scripts.find((x) => x.id === id))
+    .filter((x): x is NonNullable<typeof x> => !!x)
+  const queueDone = queueItems.filter((x) => x.recordedAt).length
+  const menuScript = menuId ? scripts.find((x) => x.id === menuId) : undefined
+  const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
+  const shortDate = (iso: string) => {
+    const [, m, d] = iso.split('-')
+    return `${Number(d)} ${MES[Number(m) - 1] || ''}`
+  }
 
   const onFiles = async (files: FileList | null) => {
     if (!files || !files.length) return
@@ -49,7 +113,12 @@ export function Library({ link }: { link: HostLinkInfo }) {
   return (
     <div className="app">
       <div className="topbar">
-        <h1>Promoter</h1>
+        <h1>Ludoprompter</h1>
+        {applyUpdate && (
+          <button className="chip" data-tone="ok" onClick={applyUpdate}>
+            ⬆ Actualizar
+          </button>
+        )}
         <button
           className="chip"
           data-tone={remoteTone === 'idle' ? undefined : remoteTone}
@@ -72,11 +141,67 @@ export function Library({ link }: { link: HostLinkInfo }) {
       </div>
 
       <div className="scroll-area">
-        <div className="row" style={{ gap: 8, marginBottom: 16 }}>
-          <button className="btn primary grow" onClick={() => setSheet('add')}>
+        <div className="lib-actions">
+          <button className="btn primary" onClick={() => setSheet('add')}>
             + Añadir guion
           </button>
+          <button className="btn" onClick={() => setSheet('ludo')}>
+            🎲 Ludólogos
+          </button>
+          <button className="btn" onClick={() => setSheet('queue')}>
+            📋 Lista del día{queue.length ? ` (${queue.length})` : ''}
+          </button>
         </div>
+
+        {queueItems.length > 0 && (
+          <div className="card queue-card">
+            <div className="grow" style={{ minWidth: 0 }}>
+              <b>Lista del día</b>
+              <div className="muted">
+                {queueDone} de {queueItems.length} grabados
+                {queueItems.find((x) => !x.recordedAt)
+                  ? ` · sigue: ${queueItems.find((x) => !x.recordedAt)!.title}`
+                  : ' · ¡completa!'}
+              </div>
+            </div>
+            <button
+              className="btn primary"
+              onClick={() =>
+                openPrompter((queueItems.find((x) => !x.recordedAt) || queueItems[0]).id)
+              }
+            >
+              ▶ {queueDone ? 'Continuar' : 'Empezar'}
+            </button>
+          </div>
+        )}
+
+        {scripts.length > 6 && (
+          <input
+            className="input"
+            type="search"
+            placeholder="Buscar por juego o por una frase del guion…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            style={{ marginBottom: 10 }}
+          />
+        )}
+        {scripts.length > 0 && (
+          <div className="chip-row">
+            {filters.map(([value, label]) => (
+              <button
+                key={value}
+                className="chip"
+                data-tone={filter === value ? 'ok' : undefined}
+                onClick={() => setFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {scripts.length > 0 && shown.length === 0 && (
+          <div className="empty">Nada por aquí con ese filtro.</div>
+        )}
 
         {scripts.length === 0 && (
           <div className="empty">
@@ -87,36 +212,46 @@ export function Library({ link }: { link: HostLinkInfo }) {
           </div>
         )}
 
-        {scripts.map((s) => (
-          <div key={s.id} className="script-item" data-current={s.id === currentId}>
-            <button
-              className="grow"
-              style={{ textAlign: 'left', background: 'none' }}
-              onClick={() => openPrompter(s.id)}
-            >
-              <h3>{s.title}</h3>
-              <div className="muted">
-                {s.wordCount} palabras · ~{Math.max(1, Math.round(s.wordCount / 140))} min ·{' '}
-                {new Date(s.updatedAt).toLocaleDateString()}
-              </div>
-            </button>
-            <button className="btn ghost icon" onClick={() => openEditor(s.id)} aria-label="Editar">
-              ✎
-            </button>
-            <button
-              className="btn ghost icon danger"
-              onClick={async () => {
-                if (confirm(`¿Borrar "${s.title}"?`)) {
-                  await removeScript(s.id)
-                  setToast('Guion borrado')
-                }
-              }}
-              aria-label="Borrar"
-            >
-              🗑
-            </button>
-          </div>
-        ))}
+        <div className="script-list">
+          {shown.map((s) => (
+            <div key={s.id} className="script-item" data-current={s.id === currentId}>
+              <button
+                className="grow"
+                style={{ textAlign: 'left', background: 'none', minWidth: 0 }}
+                onClick={() => openPrompter(s.id)}
+              >
+                <h3>{s.title}</h3>
+                <div className="muted">
+                  ~{Math.max(1, Math.round(s.wordCount / 140))} min · {s.wordCount} pal.
+                  {s.publishedOn && (
+                    <span className="badge pub">Salió {shortDate(s.publishedOn)}</span>
+                  )}
+                  {!s.publishedOn && s.recordedAt && <span className="badge rec">Grabado</span>}
+                  {queue.includes(s.id) && <span className="badge queue">Hoy</span>}
+                </div>
+              </button>
+              <button
+                className="btn ghost icon rec-toggle"
+                data-on={!!s.recordedAt}
+                aria-pressed={!!s.recordedAt}
+                aria-label={s.recordedAt ? 'Quitar marca de grabado' : 'Marcar como grabado'}
+                onClick={() => {
+                  void setRecorded(s.id)
+                  setToast(s.recordedAt ? 'Marca de grabado quitada' : '✓ Marcado como grabado')
+                }}
+              >
+                ✓
+              </button>
+              <button
+                className="btn ghost icon"
+                onClick={() => setMenuId(s.id)}
+                aria-label={`Más opciones de ${s.title}`}
+              >
+                ⋯
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
 
       <input
@@ -157,8 +292,15 @@ export function Library({ link }: { link: HostLinkInfo }) {
             {busy ? <span className="spinner" /> : '📄'} Importar archivo (.txt .md .docx .rtf
             .html)
           </button>
-          <button className="btn wide big" onClick={() => setSheet('drive')}>
+          <button
+            className="btn wide big"
+            style={{ marginBottom: 10 }}
+            onClick={() => setSheet('drive')}
+          >
             ☁️ Google Drive
+          </button>
+          <button className="btn wide big" onClick={() => setSheet('ludo')}>
+            🎲 Guiones de Ludólogos
           </button>
         </Sheet>
       )}
@@ -203,6 +345,111 @@ export function Library({ link }: { link: HostLinkInfo }) {
       {sheet === 'drive' && (
         <Sheet title="Google Drive" onClose={() => setSheet(null)}>
           <DrivePanel onImported={() => setSheet(null)} />
+        </Sheet>
+      )}
+
+      {menuScript && (
+        <Sheet title={menuScript.title} onClose={() => setMenuId(null)}>
+          <div className="menu-list">
+            <button
+              className="btn wide big primary"
+              onClick={() => {
+                setMenuId(null)
+                openPrompter(menuScript.id)
+              }}
+            >
+              ▶ Leer en el teleprompter
+            </button>
+            <button
+              className="btn wide big"
+              onClick={() => {
+                setMenuId(null)
+                openEditor(menuScript.id)
+              }}
+            >
+              ✎ Editar
+            </button>
+            <button
+              className="btn wide big"
+              onClick={() => {
+                setQueue(
+                  queue.includes(menuScript.id)
+                    ? queue.filter((x) => x !== menuScript.id)
+                    : [...queue, menuScript.id],
+                )
+                setToast(
+                  queue.includes(menuScript.id)
+                    ? 'Quitado de la lista del día'
+                    : 'Añadido a la lista del día',
+                )
+                setMenuId(null)
+              }}
+            >
+              📋{' '}
+              {queue.includes(menuScript.id)
+                ? 'Quitar de la lista del día'
+                : 'Añadir a la lista del día'}
+            </button>
+            <button
+              className="btn wide big"
+              onClick={() => {
+                void setRecorded(menuScript.id)
+                setMenuId(null)
+              }}
+            >
+              ✓ {menuScript.recordedAt ? 'Quitar marca de grabado' : 'Marcar como grabado'}
+            </button>
+            <button
+              className="btn wide big danger"
+              onClick={async () => {
+                if (confirm(`¿Borrar "${menuScript.title}"?`)) {
+                  setMenuId(null)
+                  await removeScript(menuScript.id)
+                  setToast('Guion borrado')
+                }
+              }}
+            >
+              🗑 Borrar
+            </button>
+          </div>
+        </Sheet>
+      )}
+
+      {sheet === 'queue' && (
+        <Sheet title="Lista del día" onClose={() => setSheet(null)}>
+          {queueItems.length > 0 && (
+            <button
+              className="btn primary wide big"
+              style={{ marginBottom: 12 }}
+              onClick={() => {
+                setSheet(null)
+                openPrompter((queueItems.find((x) => !x.recordedAt) || queueItems[0]).id)
+              }}
+            >
+              ▶ {queueDone ? 'Continuar la lista' : 'Empezar la lista'}
+            </button>
+          )}
+          <QueueEditor
+            scripts={scripts.map((x) => ({
+              id: x.id,
+              title: x.title,
+              wordCount: x.wordCount,
+              recorded: !!x.recordedAt,
+              published: !!x.publishedOn,
+            }))}
+            queue={queue}
+            onChange={setQueue}
+            onOpen={(id) => {
+              setSheet(null)
+              openPrompter(id)
+            }}
+          />
+        </Sheet>
+      )}
+
+      {sheet === 'ludo' && (
+        <Sheet title="Guiones de Ludólogos" onClose={() => setSheet(null)}>
+          <LudoPanel onDone={() => setSheet(null)} />
         </Sheet>
       )}
 
