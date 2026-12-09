@@ -141,10 +141,10 @@ export function SettingsView({ link }: { link: HostLinkInfo }) {
                 <button
                   className="btn primary wide"
                   onClick={async () => {
-                    if (await promptInstall()) setToast('Promoter instalado')
+                    if (await promptInstall()) setToast('Ludoprompter instalado')
                   }}
                 >
-                  Instalar Promoter
+                  Instalar Ludoprompter
                 </button>
               ) : isIOS() ? (
                 <div className="muted">

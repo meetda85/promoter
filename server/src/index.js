@@ -1,5 +1,5 @@
 /**
- * Promoter — servidor de la PWA + relay de emparejamiento.
+ * Ludoprompter — servidor de la PWA + relay de emparejamiento.
  *
  * Hace dos cosas y nada más:
  *   1. Sirve el build estático de `web/dist` (con fallback SPA).
@@ -263,7 +263,7 @@ function localAddresses() {
 
 server.listen(PORT, HOST, () => {
   const addrs = localAddresses()
-  console.log('\n  Promoter — teleprompter\n')
+  console.log('\n  Ludoprompter — teleprompter\n')
   console.log(`  Local:   http://localhost:${PORT}`)
   for (const a of addrs) console.log(`  Red:     http://${a}:${PORT}`)
   console.log(

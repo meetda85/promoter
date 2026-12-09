@@ -66,7 +66,7 @@ export function BluetoothPanel() {
     <div>
       <div className="muted" style={{ marginBottom: 12 }}>
         Empareja el mando por Bluetooth desde los ajustes del teléfono (se anuncia como teclado). Al
-        pulsar sus botones, Promoter recibe teclas: aquí decides qué hace cada una. Funciona con
+        pulsar sus botones, Ludoprompter recibe teclas: aquí decides qué hace cada una. Funciona con
         mandos de teleprompter, pedales, pasapáginas y disparadores de fotos.
       </div>
 

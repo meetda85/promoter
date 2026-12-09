@@ -52,6 +52,15 @@ export function ControlPanel({
   showTransport?: boolean
 }) {
   const [tab, setTab] = useState<Tab>(initialTab)
+  const [find, setFind] = useState('')
+  const fold = (t: string) =>
+    t
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+  const foundScripts = find.trim()
+    ? c.scripts.filter((s) => fold(s.title).includes(fold(find.trim())))
+    : c.scripts
   const p = c.settings
   const playing = c.status === 'playing' || c.status === 'countdown'
 
@@ -466,7 +475,18 @@ export function ControlPanel({
 
           {c.scripts.length === 0 && <div className="muted">No hay guiones todavía.</div>}
 
-          {c.scripts.map((s) => (
+          {c.scripts.length > 6 && (
+            <input
+              className="input"
+              type="search"
+              placeholder="Buscar guion…"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              style={{ marginBottom: 10 }}
+            />
+          )}
+
+          {foundScripts.map((s) => (
             <div className="row" key={s.id} style={{ gap: 6, marginBottom: 8 }}>
               <button
                 className="btn grow"

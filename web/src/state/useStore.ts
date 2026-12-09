@@ -45,6 +45,8 @@ interface State {
   saveScript: (script: Script) => Promise<void>
   createScript: (partial?: Partial<Script>) => Promise<Script>
   removeScript: (id: string) => Promise<void>
+  /** Guarda de golpe guiones ya completos (importaciones masivas). */
+  upsertScripts: (scripts: Script[]) => Promise<void>
   selectScript: (id: string | null) => void
   openPrompter: (id: string) => void
   openEditor: (id: string) => void
@@ -169,6 +171,17 @@ export const useStore = create<State>((set, get) => ({
     await db.putScript(script)
     set((s) => ({ scripts: [script, ...s.scripts] }))
     return script
+  },
+
+  async upsertScripts(list) {
+    if (!list.length) return
+    await db.putScripts(list)
+    const ids = new Set(list.map((x) => x.id))
+    set((s) => ({
+      scripts: [...list, ...s.scripts.filter((x) => !ids.has(x.id))].sort(
+        (a, b) => b.updatedAt - a.updatedAt,
+      ),
+    }))
   },
 
   async removeScript(id) {

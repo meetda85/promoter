@@ -1,6 +1,6 @@
 # Guía de instalación paso a paso
 
-Guía para dejar Promoter funcionando en el teléfono (teleprompter) y en la tableta (mando).
+Guía para dejar Ludoprompter funcionando en el teléfono (teleprompter) y en la tableta (mando).
 Tiempo total: unos 15 minutos, una sola vez.
 
 ---
@@ -28,7 +28,7 @@ Tiempo total: unos 15 minutos, una sola vez.
 
 ## Elige dónde alojarla
 
-Promoter necesita una dirección propia en Internet para poder instalarse como app. Tres opciones,
+Ludoprompter necesita una dirección propia en Internet para poder instalarse como app. Tres opciones,
 con lo que cuesta cada una de verdad:
 
 | Opción | Precio | Se duerme | Mando por servidor | Mando directo |
@@ -93,7 +93,7 @@ decide en el paso siguiente.
 
 **En el teléfono** (el que llevará el texto):
 
-1. Abre Promoter y pulsa el engranaje ⚙ arriba a la derecha.
+1. Abre Ludoprompter y pulsa el engranaje ⚙ arriba a la derecha.
 2. Pestaña **Mando de red**. Verás un código QR y un código de seis letras.
 
 **En la tableta:**
@@ -131,17 +131,17 @@ Ahora, **desde la tableta**, prueba a:
 ## Paso 6 — Mando Bluetooth (opcional)
 
 1. Empareja el mando con el **teléfono** desde los ajustes Bluetooth del sistema (se anuncia como
-   teclado; no hace falta hacer nada en Promoter todavía).
-2. En Promoter: ⚙ → pestaña **Bluetooth**.
+   teclado; no hace falta hacer nada en Ludoprompter todavía).
+2. En Ludoprompter: ⚙ → pestaña **Bluetooth**.
 3. Prueba a pulsar un botón del mando estando en el prompter. Si ya hace play/pausa, has terminado.
 4. Si no, pulsa la acción que quieras («Play / Pausa») y después el botón físico del mando.
-   Promoter lo aprende y lo guarda.
+   Ludoprompter lo aprende y lo guarda.
 
 ---
 
 ## Paso 7 — Google Drive (opcional)
 
-Sólo si quieres importar guiones directamente desde tu Drive. Promoter usa **tu propio** permiso de
+Sólo si quieres importar guiones directamente desde tu Drive. Ludoprompter usa **tu propio** permiso de
 Google, así que ningún servidor intermedio ve tus documentos.
 
 1. Entra en [Google Cloud Console](https://console.cloud.google.com/) y crea un proyecto.
@@ -151,7 +151,7 @@ Google, así que ningún servidor intermedio ve tus documentos.
 5. En «Orígenes autorizados de JavaScript» pega tu dirección de Render
    (`https://promoter-xxxx.onrender.com`, sin barra al final).
 6. Copia el ID que termina en `.apps.googleusercontent.com`.
-7. En Promoter: ⚙ → **Datos** → pégalo en «ID de cliente OAuth».
+7. En Ludoprompter: ⚙ → **Datos** → pégalo en «ID de cliente OAuth».
 
 Ya puedes usar **+ Añadir guion → Google Drive**.
 

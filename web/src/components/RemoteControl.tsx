@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../state/useStore'
 import { useRemoteClient } from '../state/useRemoteClient'
 import { useDirectClient } from '../state/useDirectClient'
@@ -6,6 +6,7 @@ import { ControlPanel, type Controller } from './ControlPanel'
 import { ScriptEditor } from './ScriptEditor'
 import { QrCode } from './QrCode'
 import { QrScanner } from './QrScanner'
+import { Sheet } from './ui'
 import { formatTime } from '../lib/text'
 import type { ActionId } from '../lib/types'
 import type { RemoteMessage, RemoteScriptDoc, RemoteState } from '../lib/remote/protocol'
@@ -30,6 +31,39 @@ function roomFromHash(): { room: string; server: string } {
 
 type Mode = 'choose' | 'relay' | 'direct'
 
+/** Última sala del relay a la que se unió este mando, para volver con un toque. */
+const LAST_KEY = 'ludoprompter.lastRemote'
+interface LastRoom {
+  room: string
+  server: string
+}
+function loadLast(): LastRoom | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(LAST_KEY) || 'null') as LastRoom | null
+    return v && v.room ? v : null
+  } catch {
+    return null
+  }
+}
+function saveLast(v: LastRoom) {
+  try {
+    localStorage.setItem(LAST_KEY, JSON.stringify(v))
+  } catch {
+    /* ventana privada: no pasa nada */
+  }
+}
+
+/** Refleja la sala en la dirección: si se recarga o se reabre la app, reconecta sola. */
+function setRemoteHash(room: string | null, server = '') {
+  const params = new URLSearchParams()
+  if (room) params.set('room', room)
+  if (room && server) params.set('server', server)
+  const hash = room ? `#/remote?${params.toString()}` : '#/remote'
+  currentHash = hash
+  if (location.hash !== hash) history.replaceState(history.state, '', hash)
+}
+let currentHash = '#/remote'
+
 export function RemoteControl() {
   const setView = useStore((s) => s.setView)
   const stored = useStore((s) => s.settings.remote)
@@ -46,6 +80,8 @@ export function RemoteControl() {
   const [pendingNew, setPendingNew] = useState(false)
   const [pasting, setPasting] = useState(false)
   const [pasted, setPasted] = useState('')
+  const [confirmLeave, setConfirmLeave] = useState(false)
+  const [last] = useState(loadLast)
 
   const relay = useRemoteClient(server, room, mode === 'relay')
   const direct = useDirectClient()
@@ -82,6 +118,60 @@ export function RemoteControl() {
       setPendingNew(false)
     }
   }, [pendingNew, mode, direct.script, relay.script])
+
+  // Guardar la sala del relay y dejarla en la dirección para reconectar sola.
+  useEffect(() => {
+    if (mode === 'relay' && room) {
+      saveLast({ room, server })
+      setRemoteHash(room, server)
+    } else if (mode !== 'relay') {
+      setRemoteHash(null)
+    }
+  }, [mode, room, server])
+
+  /*
+   * El botón «atrás» del sistema (Android, gesto de iOS, ratón) también tiene que
+   * pasar por aquí: dejamos una entrada de historial de guardia y, al volver
+   * sobre ella, cerramos lo que esté abierto en vez de abandonar el mando.
+   */
+  const leavingRef = useRef(false)
+  const navRef = useRef({ editing: false, scanning: false, confirm: false, linked: false })
+  navRef.current = {
+    editing: !!editingId,
+    scanning,
+    confirm: confirmLeave,
+    linked: mode !== 'choose',
+  }
+  useEffect(() => {
+    history.pushState({ ludoGuard: true }, '', currentHash)
+    const onPop = () => {
+      if (leavingRef.current) return
+      const n = navRef.current
+      if (!n.linked && !n.editing && !n.scanning && !n.confirm) {
+        leavingRef.current = true
+        useDirectClient.getState().stop()
+        setView('library')
+        return
+      }
+      history.pushState({ ludoGuard: true }, '', currentHash)
+      if (n.scanning) setScanning(false)
+      else if (n.confirm) setConfirmLeave(false)
+      else if (n.editing) setEditingId(null)
+      else setConfirmLeave(true)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [setView])
+
+  // Avisar antes de cerrar la pestaña o recargar estando enlazado.
+  useEffect(() => {
+    if (mode === 'choose') return
+    const onBefore = (e: BeforeUnloadEvent) => {
+      if (mode === 'direct' && direct.status === 'open') e.preventDefault()
+    }
+    window.addEventListener('beforeunload', onBefore)
+    return () => window.removeEventListener('beforeunload', onBefore)
+  }, [mode, direct.status])
 
   const live: {
     status: LinkStatus
@@ -148,17 +238,44 @@ export function RemoteControl() {
     onDelete: (id) => live.send({ t: 'deleteScript', id }),
   }
 
+  /** Salir de verdad: corta el enlace y vuelve a la biblioteca. */
+  const leave = () => {
+    useDirectClient.getState().stop()
+    setConfirmLeave(false)
+    leavingRef.current = true
+    history.replaceState(null, '', location.pathname + location.search)
+    setView('library')
+  }
+
+  // Ya enlazado (o enlazándose), «atrás» no debe tirar la conexión por accidente.
+  const linked = mode !== 'choose'
+  const askOrLeave = () => (linked ? setConfirmLeave(true) : leave())
+
   const back = (
-    <button
-      className="btn ghost icon"
-      onClick={() => {
-        useDirectClient.getState().stop()
-        setView('library')
-      }}
-      aria-label="Volver"
-    >
+    <button className="btn ghost icon" onClick={askOrLeave} aria-label="Volver">
       ‹
     </button>
+  )
+
+  const leaveSheet = confirmLeave && (
+    <Sheet title="¿Salir del mando?" onClose={() => setConfirmLeave(false)}>
+      <div className="muted" style={{ marginBottom: 14 }}>
+        Si sales se corta el enlace con el teleprompter
+        {mode === 'direct'
+          ? ' y para volver tendrás que escanear el código otra vez.'
+          : `. Podrás volver a la sala ${room} con un toque.`}
+      </div>
+      <button
+        className="btn primary wide big"
+        style={{ marginBottom: 10 }}
+        onClick={() => setConfirmLeave(false)}
+      >
+        Seguir con el mando
+      </button>
+      <button className="btn wide danger" onClick={leave}>
+        Desconectar y salir
+      </button>
+    </Sheet>
   )
 
   /* ---------------------------------------------------------- elección */
@@ -171,6 +288,19 @@ export function RemoteControl() {
           <h1>Usar como mando</h1>
         </div>
         <div className="scroll-area">
+          {last && (
+            <button
+              className="btn wide big"
+              style={{ marginBottom: 10 }}
+              onClick={() => {
+                setRoom(last.room)
+                setServer(last.server)
+                setMode('relay')
+              }}
+            >
+              ↻ Volver a la sala {last.room}
+            </button>
+          )}
           <button
             className="btn primary wide big"
             style={{ marginBottom: 10 }}
@@ -382,6 +512,7 @@ export function RemoteControl() {
             }}
           />
         )}
+        {leaveSheet}
       </div>
     )
   }
@@ -495,13 +626,14 @@ export function RemoteControl() {
           <div className="empty">
             Esperando al teleprompter…
             <div className="muted" style={{ marginTop: 10 }}>
-              Comprueba que el otro teléfono tiene Promoter abierto y el enlace activo.
+              Comprueba que el otro teléfono tiene Ludoprompter abierto y el enlace activo.
             </div>
           </div>
         )}
 
         {controller && <ControlPanel c={controller} />}
       </div>
+      {leaveSheet}
     </div>
   )
 }

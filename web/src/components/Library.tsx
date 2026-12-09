@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useStore } from '../state/useStore'
 import { ACCEPTED_EXTENSIONS, importFiles } from '../lib/import/local'
 import { textToHtml } from '../lib/text'
 import { Sheet } from './ui'
 import { DrivePanel } from './DrivePanel'
 import { SettingsView } from './SettingsView'
+import { LudoPanel } from './LudoPanel'
 import type { HostLinkInfo } from '../state/useRemoteHost'
 
 export function Library({ link }: { link: HostLinkInfo }) {
@@ -16,10 +17,34 @@ export function Library({ link }: { link: HostLinkInfo }) {
   const openEditor = useStore((s) => s.openEditor)
   const setToast = useStore((s) => s.setToast)
 
-  const [sheet, setSheet] = useState<null | 'add' | 'paste' | 'drive' | 'settings'>(null)
+  const [sheet, setSheet] = useState<null | 'add' | 'paste' | 'drive' | 'settings' | 'ludo'>(null)
   const [paste, setPaste] = useState('')
   const [busy, setBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState('')
+  const [folder, setFolder] = useState<string | null>(null)
+
+  const folders = useMemo(
+    () => [...new Set(scripts.map((s) => s.folder).filter((f): f is string => !!f))].sort(),
+    [scripts],
+  )
+  const shown = useMemo(() => {
+    const q = query
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+    return scripts.filter((s) => {
+      if (folder === '' && s.folder) return false
+      if (folder && s.folder !== folder) return false
+      if (!q) return true
+      return (s.title + ' ' + s.text)
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .includes(q)
+    })
+  }, [scripts, query, folder])
 
   const onFiles = async (files: FileList | null) => {
     if (!files || !files.length) return
@@ -49,7 +74,7 @@ export function Library({ link }: { link: HostLinkInfo }) {
   return (
     <div className="app">
       <div className="topbar">
-        <h1>Promoter</h1>
+        <h1>Ludoprompter</h1>
         <button
           className="chip"
           data-tone={remoteTone === 'idle' ? undefined : remoteTone}
@@ -76,7 +101,40 @@ export function Library({ link }: { link: HostLinkInfo }) {
           <button className="btn primary grow" onClick={() => setSheet('add')}>
             + Añadir guion
           </button>
+          <button className="btn" onClick={() => setSheet('ludo')}>
+            🎲 Ludólogos
+          </button>
         </div>
+
+        {scripts.length > 6 && (
+          <input
+            className="input"
+            type="search"
+            placeholder="Buscar por juego o por una frase del guion…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            style={{ marginBottom: 10 }}
+          />
+        )}
+        {folders.length > 0 && (
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 14 }}>
+            {[[null, 'Todos'], ...folders.map((f) => [f, f]), ['', 'Míos']].map(
+              ([value, label]) => (
+                <button
+                  key={label}
+                  className="chip"
+                  data-tone={folder === value ? 'ok' : undefined}
+                  onClick={() => setFolder(value)}
+                >
+                  {label}
+                </button>
+              ),
+            )}
+          </div>
+        )}
+        {scripts.length > 0 && shown.length === 0 && (
+          <div className="empty">Nada con esa búsqueda.</div>
+        )}
 
         {scripts.length === 0 && (
           <div className="empty">
@@ -87,7 +145,7 @@ export function Library({ link }: { link: HostLinkInfo }) {
           </div>
         )}
 
-        {scripts.map((s) => (
+        {shown.map((s) => (
           <div key={s.id} className="script-item" data-current={s.id === currentId}>
             <button
               className="grow"
@@ -157,8 +215,15 @@ export function Library({ link }: { link: HostLinkInfo }) {
             {busy ? <span className="spinner" /> : '📄'} Importar archivo (.txt .md .docx .rtf
             .html)
           </button>
-          <button className="btn wide big" onClick={() => setSheet('drive')}>
+          <button
+            className="btn wide big"
+            style={{ marginBottom: 10 }}
+            onClick={() => setSheet('drive')}
+          >
             ☁️ Google Drive
+          </button>
+          <button className="btn wide big" onClick={() => setSheet('ludo')}>
+            🎲 Guiones de Ludólogos
           </button>
         </Sheet>
       )}
@@ -203,6 +268,12 @@ export function Library({ link }: { link: HostLinkInfo }) {
       {sheet === 'drive' && (
         <Sheet title="Google Drive" onClose={() => setSheet(null)}>
           <DrivePanel onImported={() => setSheet(null)} />
+        </Sheet>
+      )}
+
+      {sheet === 'ludo' && (
+        <Sheet title="Guiones de Ludólogos" onClose={() => setSheet(null)}>
+          <LudoPanel onDone={() => setSheet(null)} />
         </Sheet>
       )}
 
