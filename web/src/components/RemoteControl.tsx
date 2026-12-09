@@ -7,6 +7,9 @@ import { ScriptEditor } from './ScriptEditor'
 import { QrCode } from './QrCode'
 import { QrScanner } from './QrScanner'
 import { Sheet } from './ui'
+import type { LudoSource } from './LudoPanel'
+import type { LudoListing } from '../lib/import/ludologos'
+import { ludoAsk } from '../lib/remote/ludoRpc'
 import { useBack } from '../state/useBack'
 import { formatTime } from '../lib/text'
 import type { ActionId } from '../lib/types'
@@ -192,6 +195,18 @@ export function RemoteControl() {
           retry: relay.reconnect,
         }
 
+  // El panel del Guionero le pregunta al teleprompter y espera su respuesta.
+  const sendRef = useRef(live.send)
+  sendRef.current = live.send
+  const ludoSource = useMemo<LudoSource>(
+    () => ({
+      list: () => ludoAsk<LudoListing>((m) => sendRef.current(m), { t: 'ludoList' }),
+      bring: (ids) =>
+        ludoAsk<string>((m) => sendRef.current(m), { t: 'ludoImportIds', ids }, 120000),
+    }),
+    [],
+  )
+
   const state = live.state
   const controller: Controller | null = state && {
     settings: state.prompter,
@@ -225,10 +240,8 @@ export function RemoteControl() {
     },
     onDelete: (id) => live.send({ t: 'deleteScript', id }),
     queue: state.queue,
-    onLudoImport: () => {
-      tap()
-      live.send({ t: 'ludoImport' })
-    },
+    onDeleteMany: (ids) => live.send({ t: 'deleteScripts', ids }),
+    ludo: ludoSource,
     setQueue: (ids) => live.send({ t: 'setQueue', ids }),
     setRecorded: (id, value) => {
       tap()

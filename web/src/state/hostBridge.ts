@@ -3,7 +3,7 @@ import { sendPrompterCommand } from './bus'
 import type { Link } from '../lib/remote/link'
 import type { AnyMessage, RemoteScriptDoc, RemoteState } from '../lib/remote/protocol'
 import type { ActionId } from '../lib/types'
-import { importLudo } from '../lib/import/ludologos'
+import { importLudo, importLudoIds, listLudo } from '../lib/import/ludologos'
 import type { View } from './useStore'
 
 /**
@@ -138,6 +138,40 @@ export function handleHostMessage(
           reply({ t: 'notice', text: 'No se pudieron descargar los guiones. ¿Hay Internet?' }),
         )
       break
+
+    case 'ludoList': {
+      const req = (msg as { req: number }).req
+      listLudo(store.scripts)
+        .then((listing) => reply({ t: 'ludoReply', req, listing }))
+        .catch(() =>
+          reply({ t: 'ludoReply', req, error: 'No se pudo leer el Guionero. ¿Hay Internet?' }),
+        )
+      break
+    }
+
+    case 'ludoImportIds': {
+      const { req, ids } = msg as { req: number; ids: string[] }
+      importLudoIds(ids, store.scripts, store.upsertScripts)
+        .then((text) => {
+          useStore.getState().setToast(text)
+          reply({ t: 'ludoReply', req, text })
+          replyState()
+        })
+        .catch(() => reply({ t: 'ludoReply', req, error: 'No se pudieron traer los guiones.' }))
+      break
+    }
+
+    case 'deleteScripts': {
+      const ids = (msg as { ids: string[] }).ids
+      void store.removeScripts(ids).then(() => {
+        reply({
+          t: 'notice',
+          text: ids.length === 1 ? 'Guion borrado' : `${ids.length} guiones borrados`,
+        })
+        replyState()
+      })
+      break
+    }
 
     case 'setQueue':
       store.setQueue((msg as { ids: string[] }).ids)

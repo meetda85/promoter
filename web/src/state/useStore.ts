@@ -47,6 +47,8 @@ interface State {
   saveScript: (script: Script) => Promise<void>
   createScript: (partial?: Partial<Script>) => Promise<Script>
   removeScript: (id: string) => Promise<void>
+  /** Borra varios de una vez. */
+  removeScripts: (ids: string[]) => Promise<void>
   setQueue: (ids: string[]) => void
   /** Marca o desmarca un guion como grabado. Sin `value`, alterna. */
   setRecorded: (id: string, value?: boolean) => Promise<void>
@@ -222,6 +224,18 @@ export const useStore = create<State>((set, get) => ({
       scripts: [...list, ...s.scripts.filter((x) => !ids.has(x.id))].sort(
         (a, b) => b.updatedAt - a.updatedAt,
       ),
+    }))
+  },
+
+  async removeScripts(ids) {
+    const gone = new Set(ids)
+    await db.deleteScripts(ids)
+    const queue = get().queue.filter((x) => !gone.has(x))
+    if (queue.length !== get().queue.length) saveQueue(queue)
+    set((s) => ({
+      scripts: s.scripts.filter((x) => !gone.has(x.id)),
+      currentId: s.currentId && gone.has(s.currentId) ? null : s.currentId,
+      queue,
     }))
   },
 

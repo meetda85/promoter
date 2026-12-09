@@ -1,3 +1,4 @@
+import { ludoReply } from '../lib/remote/ludoRpc'
 import { create } from 'zustand'
 import { DirectLink } from '../lib/remote/direct'
 import type { LinkStatus } from '../lib/remote/link'
@@ -52,6 +53,7 @@ export const useDirectClient = create<DirectClientState>((set, get) => ({
           if (msg.t === 'script')
             set({ script: (msg as { script: RemoteScriptDoc | null }).script })
           if (msg.t === 'notice') useStore.getState().setToast((msg as { text: string }).text)
+          if (msg.t === 'ludoReply') ludoReply(msg as Parameters<typeof ludoReply>[0])
         },
       })
       const code = await link.acceptOffer(offerCode)

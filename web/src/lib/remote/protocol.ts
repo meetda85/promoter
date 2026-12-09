@@ -1,3 +1,4 @@
+import type { LudoListing } from '../import/ludologos'
 import type { ActionId, Marker, PlaybackStatus, PrompterSettings } from '../types'
 import type { PlaybackInfo, View } from '../../state/useStore'
 
@@ -38,6 +39,8 @@ export type HostMessage =
   | { t: 'pong'; ts: number }
   /** Aviso corto para enseñar en el mando (resultado de una orden). */
   | { t: 'notice'; text: string }
+  /** Respuesta a `ludoList` / `ludoImportIds`. */
+  | { t: 'ludoReply'; req: number; listing?: LudoListing; text?: string; error?: string }
 
 export type RemoteMessage =
   | { t: 'hello' }
@@ -54,6 +57,9 @@ export type RemoteMessage =
   | { t: 'setRecorded'; id: string; value: boolean }
   | { t: 'setQueue'; ids: string[] }
   | { t: 'ludoImport' }
+  | { t: 'ludoList'; req: number }
+  | { t: 'ludoImportIds'; req: number; ids: string[] }
+  | { t: 'deleteScripts'; ids: string[] }
 
 /** Mensajes que añade el propio relay. */
 export type ServerMessage =

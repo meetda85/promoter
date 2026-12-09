@@ -234,3 +234,67 @@ export async function importLudo(
   ].filter(Boolean)
   return `Guiones de Ludólogos: ${parts.join(' · ')}`
 }
+
+/* ------------------------------------------------- selección a mano */
+
+export type LudoStatus = 'new' | 'changed' | 'same' | 'edited'
+
+/** Un guion del Guionero con su situación respecto a esta app. */
+export interface LudoItem {
+  id: string
+  titulo: string
+  tipo: 'guion' | 'promo'
+  dur: string
+  salio?: string
+  status: LudoStatus
+}
+
+export interface LudoListing {
+  actualizado: string
+  origen: 'github' | 'app'
+  items: LudoItem[]
+}
+
+export async function listLudo(existing: Script[]): Promise<LudoListing> {
+  const catalog = await fetchLudoCatalog()
+  const byId = new Map(existing.map((s) => [s.id, s]))
+  const items = catalog.guiones.map((g): LudoItem => {
+    const local = byId.get(ludoScriptId(g.id))
+    const status: LudoStatus = !local
+      ? 'new'
+      : local.sourceRef === hashOf(g)
+        ? 'same'
+        : local.importedAt && local.updatedAt > local.importedAt + 2000
+          ? 'edited'
+          : 'changed'
+    return { id: g.id, titulo: g.titulo, tipo: g.tipo, dur: g.dur, salio: g.salio, status }
+  })
+  return { actualizado: catalog.actualizado, origen: catalog.origen, items }
+}
+
+/**
+ * Trae exactamente los guiones indicados: los crea si faltan y los
+ * reemplaza por la versión del Guionero si ya estaban (también los editados
+ * aquí: quien los escoge a mano sabe lo que hace). La marca de grabado se
+ * conserva.
+ */
+export async function importLudoIds(
+  ids: string[],
+  existing: Script[],
+  upsert: (list: Script[]) => Promise<void>,
+): Promise<string> {
+  const catalog = await fetchLudoCatalog()
+  const wanted = new Set(ids)
+  const list = catalog.guiones.filter((g) => wanted.has(g.id))
+  const before = new Set(existing.map((s) => s.id))
+  await upsert(ludoToScripts(list, existing))
+  const fresh = list.filter((g) => !before.has(ludoScriptId(g.id))).length
+  const updated = list.length - fresh
+  if (!list.length) return 'No había nada que traer'
+  return `Guiones de Ludólogos: ${[
+    fresh && `${fresh} nuevo${fresh > 1 ? 's' : ''}`,
+    updated && `${updated} actualizado${updated > 1 ? 's' : ''}`,
+  ]
+    .filter(Boolean)
+    .join(' · ')}`
+}

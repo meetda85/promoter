@@ -47,6 +47,12 @@ export async function putScripts(scripts: Script[]): Promise<void> {
   await tx.done
 }
 
+export async function deleteScripts(ids: string[]): Promise<void> {
+  const tx = (await db()).transaction('scripts', 'readwrite')
+  await Promise.all(ids.map((id) => tx.store.delete(id)))
+  await tx.done
+}
+
 export async function deleteScript(id: string): Promise<void> {
   await (await db()).delete('scripts', id)
 }
