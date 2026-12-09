@@ -8,6 +8,8 @@ import { Prompter } from './components/Prompter'
 import { RemoteControl } from './components/RemoteControl'
 import { useBack } from './state/useBack'
 import { autoSyncLudo } from './lib/import/ludologos'
+import { useUpdate } from './lib/update'
+import { useDirectHost } from './state/useDirectHost'
 
 export default function App() {
   const ready = useStore((s) => s.ready)
@@ -56,6 +58,17 @@ export default function App() {
     document.addEventListener('visibilitychange', check)
     return () => document.removeEventListener('visibilitychange', check)
   }, [booted])
+
+  // Versión nueva descargada: se aplica sola en un momento tranquilo (en la
+  // biblioteca y sin enlace directo, que se perdería al recargar). Si no, la
+  // biblioteca enseña un botón para actualizar a mano.
+  const applyUpdate = useUpdate((s) => s.apply)
+  const directHost = useDirectHost((s) => s.status)
+  useEffect(() => {
+    if (!applyUpdate || !booted || view !== 'library') return
+    if (directHost === 'open' || directHost === 'retrying') return
+    applyUpdate()
+  }, [applyUpdate, booted, view, directHost])
 
   // «Atrás» en el editor o el prompter vuelve a la biblioteca, no fuera de la app.
   // El mando lleva su propia lógica (pide confirmar antes de desconectar).

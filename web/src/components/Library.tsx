@@ -8,6 +8,7 @@ import { SettingsView } from './SettingsView'
 import { LudoPanel } from './LudoPanel'
 import { QueueEditor } from './QueueEditor'
 import type { HostLinkInfo } from '../state/useRemoteHost'
+import { useUpdate } from '../lib/update'
 
 export function Library({ link }: { link: HostLinkInfo }) {
   const scripts = useStore((s) => s.scripts)
@@ -17,6 +18,7 @@ export function Library({ link }: { link: HostLinkInfo }) {
   const openPrompter = useStore((s) => s.openPrompter)
   const openEditor = useStore((s) => s.openEditor)
   const setToast = useStore((s) => s.setToast)
+  const applyUpdate = useUpdate((s) => s.apply)
 
   const [sheet, setSheet] = useState<
     null | 'add' | 'paste' | 'drive' | 'settings' | 'ludo' | 'queue'
@@ -112,6 +114,11 @@ export function Library({ link }: { link: HostLinkInfo }) {
     <div className="app">
       <div className="topbar">
         <h1>Ludoprompter</h1>
+        {applyUpdate && (
+          <button className="chip" data-tone="ok" onClick={applyUpdate}>
+            ⬆ Actualizar
+          </button>
+        )}
         <button
           className="chip"
           data-tone={remoteTone === 'idle' ? undefined : remoteTone}

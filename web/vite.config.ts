@@ -6,7 +6,9 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // «prompt»: la app decide cuándo cambiar de versión (nunca a mitad de una toma).
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: [
         'favicon.svg',
         'icons/icon-192.png',
@@ -52,6 +54,9 @@ export default defineConfig({
       },
     }),
   ],
+  define: {
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   server: {
     host: true,
     proxy: {

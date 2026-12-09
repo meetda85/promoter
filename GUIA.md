@@ -69,6 +69,26 @@ repositorio ya trae la configuración de las tres.
 
 ---
 
+## Actualizaciones: no hay que reinstalar nada
+
+Cada cambio que se sube a la rama principal de GitHub sigue este camino solo:
+
+1. **Render (o Railway) lo detecta y vuelve a compilar** la app, en unos 3-5 minutos.
+2. **Los teléfonos y tabletas lo descargan en segundo plano**: al abrir la app, al volver a ella y
+   cada 20 minutos si se queda abierta.
+3. **Se pone en marcha en un momento tranquilo**: en cuanto estás en la biblioteca, la app se
+   recarga sola con la versión nueva. Nunca a mitad de una lectura, editando o con el mando
+   enlazado en directo; en esos casos aparece arriba el botón **⬆ Actualizar** para hacerlo
+   cuando quieras.
+
+Para comprobar qué versión tienes: ⚙ → **Ayuda** → «Versión», con la fecha en que se publicó y un
+botón **Buscar actualización**. Tus guiones, ajustes y la lista del día no se pierden al
+actualizar: viven en el teléfono, no en la app.
+
+Sólo hace falta reinstalar si borras la app del teléfono. En ese caso, repite el Paso 2.
+
+---
+
 ## Paso 2 — Instalar en el teléfono (el teleprompter)
 
 1. Abre esa dirección en el navegador del teléfono.

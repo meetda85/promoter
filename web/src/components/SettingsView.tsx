@@ -14,6 +14,7 @@ import { BluetoothPanel } from './BluetoothPanel'
 import { Segmented } from './ui'
 import { ACTION_LABELS } from '../lib/defaults'
 import { prettyKey } from '../lib/keys'
+import { BUILD_TIME, useUpdate } from '../lib/update'
 
 type Tab = 'link' | 'bt' | 'data' | 'help'
 
@@ -21,6 +22,8 @@ export function SettingsView({ link }: { link: HostLinkInfo }) {
   const [tab, setTab] = useState<Tab>('link')
   const setView = useStore((s) => s.setView)
   const setToast = useStore((s) => s.setToast)
+  const applyUpdate = useUpdate((s) => s.apply)
+  const checking = useUpdate((s) => s.checking)
   const settings = useStore((s) => s.settings)
   const resetPrompterSettings = useStore((s) => s.resetPrompterSettings)
   const init = useStore((s) => s.init)
@@ -134,6 +137,31 @@ export function SettingsView({ link }: { link: HostLinkInfo }) {
 
       {tab === 'help' && (
         <>
+          <div className="card">
+            <div style={{ fontWeight: 700, marginBottom: 6 }}>Versión</div>
+            <div className="muted" style={{ marginBottom: 10 }}>
+              Publicada el {new Date(BUILD_TIME).toLocaleString()}. La app se actualiza sola: busca
+              versiones nuevas al abrirla y cada rato, y las pone en cuanto estás en la biblioteca.
+            </div>
+            {applyUpdate ? (
+              <button className="btn primary wide" onClick={applyUpdate}>
+                ⬆ Actualizar ahora
+              </button>
+            ) : (
+              <button
+                className="btn wide"
+                disabled={checking}
+                onClick={async () => {
+                  await useUpdate.getState().check()
+                  setTimeout(() => {
+                    if (!useUpdate.getState().apply) setToast('Ya tienes la última versión')
+                  }, 1500)
+                }}
+              >
+                {checking ? <span className="spinner" /> : null} Buscar actualización
+              </button>
+            )}
+          </div>
           {!isStandalone() && (
             <div className="card">
               <div style={{ fontWeight: 700, marginBottom: 6 }}>Instalar en el teléfono</div>
